@@ -578,6 +578,8 @@ function setupStartOverlay(audioEngine) {
     overlay.remove();
   });
   document.body.appendChild(overlay);
+  // S20: erst jetzt die App zeigen (in style.css bis dahin unsichtbar).
+  document.body.classList.add("ready");
 }
 
 // Abweichungsanzeige (Z1.1): zeigt bei „Use tuning“ auf jeder Grundton-Taste eine rote Linie für die

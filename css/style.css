@@ -401,6 +401,12 @@ body.layout-block4 #btn-pitch-down { grid-area: 5 / 7 / 6 / 8; }
    Startfläche, Häuser-Form und Abweichungsanzeige (früher Prototypen).
    ============================================================ */
 
+/* S20: Bis main.js die Startfläche eingefügt hat, bleibt die App unsichtbar; sonst blitzen die Bedienelemente
+   vor dem Layout kurz auf. */
+body:not(.ready) #app {
+  visibility: hidden;
+}
+
 /* Startfläche „Tippen zum Starten“ über der ganzen Seite (S2.2). */
 #start-overlay {
   position: fixed;
