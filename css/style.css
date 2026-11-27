@@ -545,6 +545,8 @@ body.layout-block4 {
   --ins: #eaa53e;    /* Instrument */
   --fs: #9aa0a6;     /* Vollbild */
   --off: #d8443c;    /* Balken über „Stimmung aus“ */
+  --save: #5cb85c;   /* „Speichern“ beim Stimmung-Anpassen */
+  --cancel: #d8443c; /* „Abbrechen“ beim Stimmung-Anpassen */
   --house: #3a3d42;  /* Häuser der Harmonieklaviatur */
   --surf: #222428;   /* Knöpfe */
   --bg: #141517;     /* Hintergrund */
@@ -735,19 +737,20 @@ body.rotated #app {
 /* ⇤, 1. und „Stimmung aus“ reagieren beim Anpassen nicht und sind ausgegraut. */
 #harmony-keyboard.editing .special { opacity: 0.3; }
 
-/* Z3.9: Anordnung „spalten“: links Hinweis, darunter Textbox und „Stimmungen kopieren“, rechts Name, Meldung,
-   Abbrechen und Speichern. */
+/* Z3.9: Alles untereinander: Hinweis, Name, Meldung, Abbrechen und Speichern, unten die Textbox mit „Stimmungen
+   kopieren“ daneben. */
 #tuning-editor {
   grid-area: 1 / 4 / 6 / 8;
   z-index: 5;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: auto auto auto minmax(0, 1fr) minmax(0, 1.5fr);
   grid-template-areas:
-    "hint name"
-    "text message"
-    "text cancel"
-    "copy save";
+    "hint hint hint hint"
+    "name name name name"
+    "message message message message"
+    "cancel cancel save save"
+    "text text text copy";
   gap: 6px 4%;
   padding: 3% 4%;
   box-sizing: border-box;
@@ -760,9 +763,10 @@ body.rotated #app {
 #tuning-editor[hidden] { display: none; }
 #tuning-editor p { margin: 0; }
 #tuning-editor .tuning-editor-hint { grid-area: hint; align-self: center; }
-#tuning-editor .tuning-editor-name { grid-area: name; display: flex; flex-direction: column; gap: 2px; text-align: left; }
+#tuning-editor .tuning-editor-name { grid-area: name; display: flex; align-items: center; gap: 6px; text-align: left; }
 #tuning-editor .tuning-editor-name span { font-size: 0.75em; opacity: 0.85; }
 #tuning-editor-name {
+  flex: 1 1 auto;
   min-width: 0;
   font: inherit;
   color: #eee;
@@ -789,21 +793,9 @@ body.rotated #app {
 #tuning-editor-cancel { grid-area: cancel; }
 #tuning-editor-save { grid-area: save; }
 body.layout-block4 :is(#tuning-editor-copy, #tuning-editor-cancel, #tuning-editor-save) { --c: var(--st); font-size: inherit; }
+body.layout-block4 #tuning-editor-save { --c: var(--save); }
+body.layout-block4 #tuning-editor-cancel { --c: var(--cancel); }
 #tuning-editor-save:disabled { opacity: 0.35; }
-
-/* Z3.9, Prototyp ?anpassfeld=zeilen: alles untereinander, unten die Textbox mit „Stimmungen kopieren“ daneben. */
-body.anpassfeld-zeilen #tuning-editor {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-template-rows: auto auto auto minmax(0, 1fr) minmax(0, 1.5fr);
-  grid-template-areas:
-    "hint hint hint hint"
-    "name name name name"
-    "message message message message"
-    "cancel cancel save save"
-    "text text text copy";
-}
-body.anpassfeld-zeilen #tuning-editor .tuning-editor-name { flex-direction: row; align-items: center; gap: 6px; }
-body.anpassfeld-zeilen #tuning-editor-name { flex: 1 1 auto; }
 
 /* Z3.9: Beim Anpassen ist der Button „Stimmung“ ausgegraut und reagiert nicht. */
 #tuning.locked { opacity: 0.35; pointer-events: none; }
