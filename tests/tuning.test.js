@@ -292,3 +292,43 @@ test("formatCents mit Nachkommastellen (Z3.4)", () => {
   assert.equal(formatCents(0.001, 2), "0.00");
   assert.equal(formatCents(-0.004, 2), "0.00");
 });
+
+import { isValidTuningName, saveCustomTuning, customTuningsText } from "../js/tuning.js";
+
+test("isValidTuningName: Regel aus Z3.1, Leerzeichen am Rand zählen nicht", () => {
+  assert.equal(isValidTuningName("Thilo (angepasst)"), true);
+  assert.equal(isValidTuningName("  Grün #2  "), true);
+  assert.equal(isValidTuningName(""), false);
+  assert.equal(isValidTuningName("   "), false);
+  assert.equal(isValidTuningName("a|b"), false);
+  assert.equal(isValidTuningName("x".repeat(41)), false);
+});
+
+test("saveCustomTuning: neue Stimmung oben, gleicher Name überschreibt, Name getrimmt", () => {
+  const a = { ...adjustedCopy(TUNINGS.thilo), name: "A" };
+  const b = { ...adjustedCopy(TUNINGS.just7Tri), name: "B" };
+  let own = saveCustomTuning({}, a, "A");
+  own = saveCustomTuning(own, b, " B ");
+  assert.deepEqual(Object.keys(own), ["own:B", "own:A"]);
+  assert.equal(own["own:B"].name, "B");
+  const changed = withDegreeValue(a, 1, "16/15");
+  const again = saveCustomTuning(own, changed, "B");
+  assert.deepEqual(Object.keys(again), ["own:B", "own:A"]);
+  assert.equal(again["own:B"].values[0], "16/15");
+  assert.equal(again["own:A"].values[0], "17/16");
+  assert.equal(own["own:B"].values[0], b.values[0], "die alte Liste bleibt unverändert");
+});
+
+test("saveCustomTuning: ungültiger Name wirft", () => {
+  assert.throws(() => saveCustomTuning({}, TUNINGS.thilo, "a|b"));
+});
+
+test("customTuningsText: eine Zeile je eigener Stimmung, wieder lesbar", () => {
+  const own = saveCustomTuning(saveCustomTuning({}, TUNINGS.thilo, "A"), TUNINGS.equal, "B");
+  const text = customTuningsText(own);
+  assert.equal(text.split("\n").length, 2);
+  const parsed = parseTuningText(text);
+  assert.equal(parsed[0].name, "B");
+  assert.deepEqual(parsed[1].values, TUNINGS.thilo.values);
+  assert.equal(customTuningsText({}), "");
+});

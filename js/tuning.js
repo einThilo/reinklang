@@ -72,6 +72,26 @@ export function findTuning(key, customTunings = {}) {
   return Object.prototype.hasOwnProperty.call(TUNINGS, key) ? TUNINGS[key] : undefined;
 }
 
+// Prüft einen Namen nach der Regel aus Z3.1; Leerzeichen am Rand zählen nicht.
+export function isValidTuningName(name) {
+  return NAME_PATTERN.test(name.trim());
+}
+
+// Speichert eine Stimmung unter `name` in die eigenen Stimmungen (Z3.9) und gibt ein neues Objekt zurück. Die
+// gespeicherte steht zuerst, also oben in der Liste; eine eigene gleichen Namens wird überschrieben.
+export function saveCustomTuning(customTunings, tuning, name) {
+  const trimmed = name.trim();
+  if (!isValidTuningName(trimmed)) throw new Error(`Name ungültig: „${trimmed}“`);
+  const key = customTuningKey(trimmed);
+  const rest = Object.fromEntries(Object.entries(customTunings).filter(([other]) => other !== key));
+  return { [key]: { name: trimmed, values: [...tuning.values], ratios: [...tuning.ratios] }, ...rest };
+}
+
+// Alle eigenen Stimmungen als Text, eine Zeile je Stimmung, in der Reihenfolge der Liste.
+export function customTuningsText(customTunings) {
+  return Object.values(customTunings).map(formatTuningLine).join("\n");
+}
+
 const ADJUSTED_SUFFIX = " (angepasst)";
 
 // Kopie einer Stimmung zum Anpassen, Name „Name (angepasst)“; der Name wird gekürzt, damit er höchstens 40 Zeichen
