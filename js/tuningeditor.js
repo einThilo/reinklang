@@ -1,11 +1,13 @@
-// Stimmung anpassen (Z3.4): Eine fest hinterlegte Stimmung wird als Kopie „Name (angepasst)“ angepasst, eine eigene
-// direkt. Ein Tipp auf ein Haus der Harmonieklaviatur wählt dessen Grad zum Grundton; Grad 0 ist nicht änderbar.
-// Die Kopie gilt bis zum Neuladen. Die Intervall-Liste öffnet sich mit dem Tipp auf ein Haus; ein Eintrag gilt
+// Stimmung anpassen (Z3.4, Z3.9): Eine fest hinterlegte Stimmung wird als Kopie „Name (angepasst)“ angepasst, eine
+// eigene direkt. Ein Tipp auf ein Haus der Harmonieklaviatur wählt dessen Grad zum Grundton; Grad 0 ist nicht
+// änderbar. Jede Änderung klingt sofort, behalten wird sie erst mit „Speichern“ unter dem Namen aus dem Feld;
+// „Abbrechen“ stellt Stimmung und eigene Stimmungen von vorher wieder her. Eigene Stimmungen gelten bis zum Neuladen. Die Intervall-Liste öffnet sich mit dem Tipp auf ein Haus; ein Eintrag gilt
 // sofort, ohne eigenen Klang, und die Liste bleibt offen. Sustain, Release und Hauptklaviatur bleiben nutzbar.
 
 import { state, setState, setStates, onStateChange } from "./state.js";
 import {
-  TUNINGS, CUSTOM_PREFIX, findTuning, customTuningKey, adjustedCopy, withDegreeValue, centsToValue, formatCents
+  TUNINGS, CUSTOM_PREFIX, findTuning, customTuningKey, adjustedCopy, withDegreeValue, centsToValue, formatCents,
+  isValidTuningName, saveCustomTuning
 } from "./tuning.js";
 import { INTERVALS, nearestIntervalIndex } from "./intervals.js";
 
@@ -62,22 +64,37 @@ export function createTapGuard() {
 
 // Bedienung des Anpassens. `harmonyKeyboard` ist die Harmonieklaviatur, `panel` das Anpass-Feld rechts,
 // `list` die Intervall-Liste, `strip` der Streifen rechts daneben mit ✓, ✕ und Cent-Feld.
-export function setupTuningEditor({ harmonyKeyboard, panel, list, strip }) {
+export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, tuningControl }) {
   let editing = false;
-  // Schlüssel der Stimmung, die angepasst wird.
+  // Schlüssel der Stimmung, die angepasst wird (die Arbeitskopie).
   let editingKey = null;
+  // Gewählte Stimmung und eigene Stimmungen vor dem Anpassen; „Abbrechen“ stellt sie wieder her, „Speichern“
+  // speichert in diese eigenen Stimmungen.
+  let before = null;
   let selectedDegree = null;
   // Wert des Grads beim Öffnen der Liste; ✕ setzt ihn zurück.
   let valueBeforeList = null;
 
-  // Die Häuser schrumpfen beim Anpassen (CSS-Klasse „editing“).
-  function markHouses() {
+  const nameInput = panel.querySelector("#tuning-editor-name");
+  const nameMessage = panel.querySelector("#tuning-editor-message");
+  const saveButton = panel.querySelector("#tuning-editor-save");
+
+  // Die Häuser schrumpfen beim Anpassen (CSS-Klasse „editing“), der Button „Stimmung“ ist ausgegraut.
+  function markEditing() {
     harmonyKeyboard.rootElement.parentElement.classList.toggle("editing", editing);
+    tuningControl.classList.toggle("locked", editing);
   }
 
-  // Beginnt das Anpassen. Eine fest hinterlegte Stimmung wird zuerst als eigene Kopie angelegt; gibt es schon eine
-  // eigene mit diesem Namen, wird sie überschrieben.
+  // Ungültiger Name: „Speichern“ ausgegraut, Meldung mit den erlaubten Zeichen.
+  function checkName() {
+    const valid = isValidTuningName(nameInput.value);
+    saveButton.disabled = !valid;
+    nameMessage.hidden = valid;
+  }
+
+  // Beginnt das Anpassen. Eine fest hinterlegte Stimmung wird zuerst als Arbeitskopie „Name (angepasst)“ angelegt.
   function start() {
+    before = { tuningMode: state.tuningMode, customTunings: state.customTunings };
     const changes = { useTuning: true, harmonyMode: "manual" };
     if (!state.tuningMode.startsWith(CUSTOM_PREFIX)) {
       const copy = adjustedCopy(findTuning(state.tuningMode) ?? TUNINGS.thilo);
@@ -89,16 +106,32 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip }) {
     editing = true;
     editingKey = state.tuningMode;
     selectedDegree = null;
+    nameInput.value = currentTuning().name;
+    checkName();
     panel.hidden = false;
-    markHouses();
+    markEditing();
   }
 
   function stop() {
     if (!editing) return;
     if (!list.hidden) closeList();
+    if (document.activeElement === nameInput) nameInput.blur();
     editing = false;
     panel.hidden = true;
-    markHouses();
+    markEditing();
+  }
+
+  function cancel() {
+    if (!editing) return;
+    stop();
+    setStates(before);
+  }
+
+  function save() {
+    if (!editing || !isValidTuningName(nameInput.value)) return;
+    const customTunings = saveCustomTuning(before.customTunings, currentTuning(), nameInput.value);
+    stop();
+    setStates({ customTunings, tuningMode: customTuningKey(nameInput.value.trim()) });
   }
 
   // Tipp auf ein Tonhaus beim Anpassen: wählt dessen Grad und öffnet die Liste, das Grundton-Haus nicht.
@@ -109,7 +142,12 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip }) {
     openList();
   }
 
-  panel.querySelector("#tuning-editor-done").addEventListener("click", stop);
+  panel.querySelector("#tuning-editor-cancel").addEventListener("click", cancel);
+  saveButton.addEventListener("click", save);
+  nameInput.addEventListener("input", checkName);
+  nameInput.addEventListener("keydown", event => {
+    if (event.key === "Enter") nameInput.blur();
+  });
 
   // --- Intervall-Liste ---
   const degreeLabel = strip.querySelector("#interval-degree");
@@ -248,12 +286,14 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip }) {
   });
   document.addEventListener("pointerdown", event => {
     if (document.activeElement === centsInput && event.target !== centsInput) centsInput.blur();
+    if (document.activeElement === nameInput && event.target !== nameInput) nameInput.blur();
   }, { capture: true });
 
-  // Eine andere Stimmung oder ausgeschaltetes Tuning beendet das Anpassen.
+  // Sicherung: Beim Anpassen ist der Button „Stimmung“ ausgegraut und „Stimmung aus“ gesperrt. Ändert sich Stimmung
+  // oder Tuning trotzdem, endet das Anpassen.
   onStateChange(["tuningMode", "useTuning"], () => {
     if (editing && (!state.useTuning || state.tuningMode !== editingKey)) stop();
   });
 
-  return { start, stop, pressHouse, isEditing: () => editing };
+  return { start, pressHouse, isEditing: () => editing };
 }

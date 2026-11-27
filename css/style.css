@@ -735,29 +735,51 @@ body.rotated #app {
 /* ⇤, 1. und „Stimmung aus“ reagieren beim Anpassen nicht und sind ausgegraut. */
 #harmony-keyboard.editing .special { opacity: 0.3; }
 
+/* Z3.9: Anordnung „spalten“: links Hinweis, darunter Textbox und „Stimmungen kopieren“, rechts Name, Meldung,
+   Abbrechen und Speichern. */
 #tuning-editor {
   grid-area: 1 / 4 / 6 / 8;
   z-index: 5;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: center;
-  gap: 10%;
-  padding: 4% 6%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas:
+    "hint name"
+    "text message"
+    "text cancel"
+    "copy save";
+  gap: 6px 4%;
+  padding: 3% 4%;
   box-sizing: border-box;
   background: #141517;
   box-shadow: inset 0 0 0 1px #000;
   color: #ccc;
-  font-size: clamp(11px, 3vmin, 18px);
+  font-size: clamp(10px, 2.6vmin, 16px);
   text-align: center;
 }
 #tuning-editor[hidden] { display: none; }
 #tuning-editor p { margin: 0; }
-body.layout-block4 #tuning-editor-done {
-  --c: var(--st);
-  flex: 0 0 30%;
-  font-size: inherit;
+#tuning-editor .tuning-editor-hint { grid-area: hint; align-self: center; }
+#tuning-editor .tuning-editor-name { grid-area: name; display: flex; flex-direction: column; gap: 2px; text-align: left; }
+#tuning-editor .tuning-editor-name span { font-size: 0.75em; opacity: 0.85; }
+#tuning-editor-name {
+  min-width: 0;
+  font: inherit;
+  color: #eee;
+  background: #2a2d32;
+  border: 1px solid var(--st);
+  border-radius: 3px;
+  padding: 3px 5px;
 }
+#tuning-editor-message { grid-area: message; font-size: 0.7em; color: #e88; text-align: left; }
+#tuning-editor-message[hidden] { display: none; }
+#tuning-editor-cancel { grid-area: cancel; }
+#tuning-editor-save { grid-area: save; }
+body.layout-block4 :is(#tuning-editor-cancel, #tuning-editor-save) { --c: var(--st); font-size: inherit; }
+#tuning-editor-save:disabled { opacity: 0.35; }
+
+/* Z3.9: Beim Anpassen ist der Button „Stimmung“ ausgegraut und reagiert nicht. */
+#tuning.locked { opacity: 0.35; pointer-events: none; }
 
 /* Intervall-Liste (Z3.4): überdeckt Harmonieklaviatur, Instrument, Stimmung und das Anpass-Feld bis auf den
    ausgegrauten Streifen ganz rechts (Spalten Transposition und Stimmton). Ein Eintrag: oben die Namen groß
