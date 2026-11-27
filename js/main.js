@@ -18,6 +18,7 @@ import { setupTuningEditor, tuningListEntries, ADJUST_ENTRY } from "./tuningedit
 
 // Schalter für Prototypen (?name=wert), siehe options.js.
 const options = readOptions(location.search);
+if (options.anpassfeld) document.body.classList.add(`anpassfeld-${options.anpassfeld}`);
 
 // Layout-Varianten: ?layout=<name> setzt die Klasse layout-<name> am <body>
 // (Regeln dazu in css/style.css). Ohne Zusatz oder bei unbekanntem Namen gilt DEFAULT_LAYOUT.

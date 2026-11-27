@@ -791,6 +791,20 @@ body.rotated #app {
 body.layout-block4 :is(#tuning-editor-copy, #tuning-editor-cancel, #tuning-editor-save) { --c: var(--st); font-size: inherit; }
 #tuning-editor-save:disabled { opacity: 0.35; }
 
+/* Z3.9, Prototyp ?anpassfeld=zeilen: alles untereinander, unten die Textbox mit „Stimmungen kopieren“ daneben. */
+body.anpassfeld-zeilen #tuning-editor {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: auto auto auto minmax(0, 1fr) minmax(0, 1.5fr);
+  grid-template-areas:
+    "hint hint hint hint"
+    "name name name name"
+    "message message message message"
+    "cancel cancel save save"
+    "text text text copy";
+}
+body.anpassfeld-zeilen #tuning-editor .tuning-editor-name { flex-direction: row; align-items: center; gap: 6px; }
+body.anpassfeld-zeilen #tuning-editor-name { flex: 1 1 auto; }
+
 /* Z3.9: Beim Anpassen ist der Button „Stimmung“ ausgegraut und reagiert nicht. */
 #tuning.locked { opacity: 0.35; pointer-events: none; }
 
