@@ -7,7 +7,7 @@
 import { state, setState, setStates, onStateChange } from "./state.js";
 import {
   TUNINGS, CUSTOM_PREFIX, findTuning, customTuningKey, adjustedCopy, withDegreeValue, centsToValue, formatCents,
-  isValidTuningName, saveCustomTuning
+  isValidTuningName, saveCustomTuning, customTuningsText
 } from "./tuning.js";
 import { INTERVALS, nearestIntervalIndex } from "./intervals.js";
 
@@ -21,6 +21,12 @@ export function tuningListEntries(customTunings) {
   const own = Object.entries(customTunings).map(([value, tuning]) => ({ value, name: tuning.name }));
   const builtIn = Object.entries(TUNINGS).map(([value, tuning]) => ({ value, name: tuning.name }));
   return [...own, ...builtIn, { value: ADJUST_ENTRY, name: ADJUST_LABEL }];
+}
+
+// Text der Textbox beim Anpassen (Z3.9): die eigenen Stimmungen von vor dem Anpassen, dazu der Entwurf so, wie er mit
+// dem Namen aus dem Feld gespeichert würde. Bei ungültigem Namen nur die bisherigen.
+export function editorText(customTunings, draft, name) {
+  return customTuningsText(isValidTuningName(name) ? saveCustomTuning(customTunings, draft, name) : customTunings);
 }
 
 // Grad eines Tons zum Grundton, 0 bis 11.
@@ -78,6 +84,8 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, tuningC
   const nameInput = panel.querySelector("#tuning-editor-name");
   const nameMessage = panel.querySelector("#tuning-editor-message");
   const saveButton = panel.querySelector("#tuning-editor-save");
+  const textBox = panel.querySelector("#tuning-editor-text");
+  const copyButton = panel.querySelector("#tuning-editor-copy");
 
   // Die Häuser schrumpfen beim Anpassen (CSS-Klasse „editing“), der Button „Stimmung“ ist ausgegraut.
   function markEditing() {
@@ -90,6 +98,30 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, tuningC
     const valid = isValidTuningName(nameInput.value);
     saveButton.disabled = !valid;
     nameMessage.hidden = valid;
+    showText();
+  }
+
+  function showText() {
+    textBox.value = editorText(before.customTunings, currentTuning(), nameInput.value);
+  }
+
+  // „Stimmungen kopieren“: in die Zwischenablage, kurz „Kopiert ✓“; geht das nicht, wird der Text markiert.
+  const copyLabel = copyButton.textContent;
+  let copyTimer = null;
+  function copyText() {
+    const selectText = () => {
+      textBox.focus();
+      textBox.select();
+    };
+    if (!navigator.clipboard?.writeText) {
+      selectText();
+      return;
+    }
+    navigator.clipboard.writeText(textBox.value).then(() => {
+      copyButton.textContent = "Kopiert ✓";
+      clearTimeout(copyTimer);
+      copyTimer = setTimeout(() => { copyButton.textContent = copyLabel; }, 1500);
+    }, selectText);
   }
 
   // Beginnt das Anpassen. Eine fest hinterlegte Stimmung wird zuerst als Arbeitskopie „Name (angepasst)“ angelegt.
@@ -144,6 +176,7 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, tuningC
 
   panel.querySelector("#tuning-editor-cancel").addEventListener("click", cancel);
   saveButton.addEventListener("click", save);
+  copyButton.addEventListener("click", copyText);
   nameInput.addEventListener("input", checkName);
   nameInput.addEventListener("keydown", event => {
     if (event.key === "Enter") nameInput.blur();
@@ -250,6 +283,7 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, tuningC
     const tuning = withDegreeValue(currentTuning(), selectedDegree, value);
     setState("customTunings", { ...state.customTunings, [editingKey]: tuning });
     showValue();
+    showText();
   }
 
   // Ein Tipp (nicht ein Wischen) auf einen Eintrag übernimmt dessen Wert, aber nur, wenn er auf der Liste begonnen

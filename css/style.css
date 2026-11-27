@@ -773,9 +773,22 @@ body.rotated #app {
 }
 #tuning-editor-message { grid-area: message; font-size: 0.7em; color: #e88; text-align: left; }
 #tuning-editor-message[hidden] { display: none; }
+#tuning-editor-text {
+  grid-area: text;
+  min-height: 0;
+  resize: none;
+  font: 0.7em/1.3 monospace;
+  color: #ccc;
+  background: #0b0c0d;
+  border: 1px solid #333;
+  padding: 3px;
+  white-space: pre;
+  overflow: auto;
+}
+#tuning-editor-copy { grid-area: copy; }
 #tuning-editor-cancel { grid-area: cancel; }
 #tuning-editor-save { grid-area: save; }
-body.layout-block4 :is(#tuning-editor-cancel, #tuning-editor-save) { --c: var(--st); font-size: inherit; }
+body.layout-block4 :is(#tuning-editor-copy, #tuning-editor-cancel, #tuning-editor-save) { --c: var(--st); font-size: inherit; }
 #tuning-editor-save:disabled { opacity: 0.35; }
 
 /* Z3.9: Beim Anpassen ist der Button „Stimmung“ ausgegraut und reagiert nicht. */

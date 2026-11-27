@@ -68,3 +68,16 @@ test("TapGuard: ein Tipp zählt nur, wenn er auf der Liste begonnen hat", () => 
   guard.reset();
   assert.equal(guard.isTap(), false);
 });
+
+import { editorText } from "../js/tuningeditor.js";
+import { saveCustomTuning, withDegreeValue } from "../js/tuning.js";
+
+test("editorText: eigene Stimmungen mit dem Entwurf unter dem Namen aus dem Feld oben", () => {
+  const before = saveCustomTuning({}, TUNINGS.thilo, "A");
+  const draft = withDegreeValue(adjustedCopy(TUNINGS.thilo), 1, "16/15");
+  assert.equal(editorText(before, draft, "B"), "B | 16/15 9/8 6/5 5/4 4/3 7/5 3/2 8/5 5/3 7/4 15/8 2/1\n"
+    + "A | 17/16 9/8 6/5 5/4 4/3 7/5 3/2 8/5 5/3 7/4 15/8 2/1");
+  assert.equal(editorText(before, draft, "A").split("\n").length, 1, "gleicher Name überschreibt");
+  assert.equal(editorText(before, draft, "a|b"), "A | 17/16 9/8 6/5 5/4 4/3 7/5 3/2 8/5 5/3 7/4 15/8 2/1",
+    "ungültiger Name: nur die bisherigen");
+});

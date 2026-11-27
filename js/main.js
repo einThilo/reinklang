@@ -702,7 +702,7 @@ document.addEventListener('touchend', (e) => {
   const now = Date.now();
   // Auswahllisten und Eingabefelder sind ausgenommen: Sonst ginge ihr Klick verloren, wenn man sie
   // direkt nach dem Spielen antippt (S13).
-  const onFormControl = e.target.closest && e.target.closest("select, input");
+  const onFormControl = e.target.closest && e.target.closest("select, input, textarea");
   if (now - lastTouchEnd <= 300 && !onFormControl) {
     e.preventDefault();
   }
