@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { readOptions } from "../js/options.js";
+import { readOptions, SWITCHES } from "../js/options.js";
 
 // Eigene Schalter-Tabelle zum Testen, unabhängig davon, welche Schalter gerade gelten.
 const PROBE = { probe: ["1", "a"] };
@@ -24,5 +24,7 @@ test("unbekannter Wert oder unbekannter Name gilt als Vorgabe", () => {
 });
 
 test("ohne Tabelle gelten die Schalter aus options.js", () => {
-  assert.deepEqual(readOptions("?wach=1"), {});
+  const options = readOptions("?wach=1");
+  assert.deepEqual(Object.keys(options), Object.keys(SWITCHES));
+  assert.ok(Object.values(options).every((value) => value === null));
 });
