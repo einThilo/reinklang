@@ -619,9 +619,10 @@ body.layout-block4 #btn-sustain {
 }
 body.layout-block4 #btn-sustain.selected { background: #a13a34; color: #fff; }
 body.layout-block4 #btn-release { background: #1c1d20; color: #999; box-shadow: inset 0 0 0 1px #000; }
+/* Balken als Hintergrund, nicht als Schatten: oben folgt er der Rundung, die Unterkante bleibt waagrecht (Z12.9). */
 body.layout-block4 #btn-release.has-held {
   color: #ddd;
-  box-shadow: inset 0 7px 0 var(--play), inset 0 0 0 1px #000;
+  background: linear-gradient(to bottom, var(--play) 0 7px, #1c1d20 7px);
 }
 body.layout-block4 #btn-release.selected { background: #a13a34; color: #fff; }
 
