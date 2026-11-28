@@ -739,6 +739,24 @@ body.layout-block4 :is(button, .picker-label)::after {
 body.layout-block4 button:active::after,
 body.layout-block4 .sound-control-group:active .picker-label::after { opacity: 0.3; }
 
+/* Z12.9: Zusammengehörige Knöpfe sind außen abgerundet, die Trennlinie zwischen ihnen bleibt; Zahlfelder in der Mitte
+   eckig. Radius relativ zum Bildschirm, mindestens so stark wie bei den Häusern. Zum Testen ?rund=klein|gross. */
+body.layout-block4 { --rund: 3vmin; }
+body.layout-block4.rund-klein { --rund: 2vmin; }
+body.layout-block4.rund-gross { --rund: 4.5vmin; }
+body.layout-block4 #keyboard-tools :is([data-action="decKeys"], [data-action="octDown"], [data-action="semiDown"]) {
+  border-radius: var(--rund) 0 0 var(--rund);
+}
+body.layout-block4 #keyboard-tools :is([data-action="incKeys"], [data-action="octUp"], [data-action="semiUp"]) {
+  border-radius: 0 var(--rund) var(--rund) 0;
+}
+body.layout-block4 :is(#btn-trans-up, #btn-pitch-up, #btn-release) { border-radius: var(--rund) var(--rund) 0 0; }
+body.layout-block4 :is(#btn-trans-down, #btn-pitch-down, #btn-sustain) { border-radius: 0 0 var(--rund) var(--rund); }
+body.layout-block4 :is(#tuning, #instrument) .picker-label { border-radius: 0 0 var(--rund) var(--rund); }
+body.layout-block4 :is(#fullscreen-toggle, #tuning-editor-copy, #tuning-editor-cancel, #tuning-editor-save,
+  #tuning-paste-cancel, #tuning-paste-add, #tuning-paste-copy) { border-radius: var(--rund); }
+body.layout-block4 :is(button, .picker-label)::after { border-radius: inherit; }
+
 /* L10 (js/orientation.js): Im Hochformat wird die App gedreht, ihre Oberkante
    liegt rechts. Die Maße kommen aus dem Fenster (--win-w, --win-h), weil 100vh am Handy die Leisten
    des Browsers mitzählt. */

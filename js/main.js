@@ -633,6 +633,7 @@ function setupLayout() {
   const name = new URLSearchParams(location.search).get("layout");
   const chosen = LAYOUTS.includes(name) ? name : DEFAULT_LAYOUT;
   document.body.classList.add(`layout-${chosen}`);
+  if (options.rund) document.body.classList.add(`rund-${options.rund}`);
 }
 
 // Z7: Service Worker für den Start ohne Netz (sw.js). Gibt es nur über https:// oder localhost.
