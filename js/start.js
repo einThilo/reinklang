@@ -1,8 +1,8 @@
 // Startfläche „Tippen zum Starten“ (S2.2) mit Logo, Name und Tutorial (Z21). Der Browser lässt den Klang erst
 // nach einer Nutzeraktion zu, und bei Berührung zählt erst das Loslassen; der erste Tipp gilt deshalb der Fläche.
 // Das Tutorial öffnet „?“ oben rechts; schließen kann es nur „✕“, ein Tipp sonst lässt den Kreis aufleuchten.
-// Varianten (Prototyp, ?tutorial=…): a Beschriftete Karte, b Nummern mit Legende, c Blättern mit Scheinwerfer,
-// g Antippen erklärt. Beschreibung: docs/aufgaben/Z21.md.
+// Varianten (Prototyp, ?tutorial=…): a Text im Rahmen, b Nummern mit Legende, c1–c3 Blättern mit Scheinwerfer,
+// c4/c5 Reihe von Seiten zum Wischen, g Antippen erklärt. Beschreibung: docs/aufgaben/Z21.md.
 
 // Die Bereiche in der Reihenfolge des Tutorials. `targets` sind Selektoren der App; mehrere ergeben einen
 // gemeinsamen Rahmen.
@@ -42,7 +42,22 @@ export const TOPICS = [
   },
 ];
 
-export const TUTORIAL_VARIANTS = ["a", "b", "c", "g"];
+export const TUTORIAL_VARIANTS = ["a", "b", "c1", "c2", "c3", "c4", "c5", "g"];
+
+// Einstellungen der Blätter-Varianten: Schriftgröße, Lage des Texts („beside“ neben dem Bereich, „center“ mittig
+// im größten freien Teil), Art der Pfeile („strips“ groß am Rand, „round“ rund mittig, „corners“ klein unten,
+// „none“), Seitenzahl unter dem Text („text“) oder unten mittig („bottom“), Reihe zum Wischen.
+const PAGED = {
+  c1: { font: 16, place: "beside", arrows: "strips", count: "bottom", row: false },
+  c2: { font: 22, place: "center", arrows: "round", count: "text", row: false },
+  c3: { font: 14, place: "beside", arrows: "corners", count: "bottom", row: false },
+  c4: { font: 16, place: "beside", arrows: "none", count: "bottom", row: true },
+  c5: { font: 16, place: "beside", arrows: "strips", count: "bottom", row: true },
+};
+
+const STRIP_SHARE = 0.1; // Breite der großen Pfeile am Rand
+const SWIPE_PX = 40; // ab dieser Strecke ist eine Bewegung Wischen, kein Tipp
+const GAP = 12;
 
 // Kleinstes Rechteck um alle Rechtecke ({left, top, right, bottom}); null bei keinem.
 export function unionRect(rects) {
@@ -55,45 +70,46 @@ export function unionRect(rects) {
   };
 }
 
-function overlapArea(a, b) {
-  const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
-  const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-  return w > 0 && h > 0 ? w * h : 0;
-}
+const area = r => Math.max(0, r.right - r.left) * Math.max(0, r.bottom - r.top);
 
-// Lage für ein Textfeld der Größe {width, height} an einem Bereich `anchor`. Probiert die Lagen aus `order`
-// („inside“ in einer Ecke des Bereichs, nur wenn es hineinpasst; „below“, „above“, „right“, „left“ daneben), jeweils
-// in den Bildschirm `view` ({width, height}) geschoben. Genommen wird die erste ohne Überlappung mit `taken`
-// (und, außer bei „inside“, mit dem Bereich selbst), sonst die mit der kleinsten. Ergebnis: Rechteck {left, top, right, bottom}.
-export function placeBox(size, anchor, taken, view, order = ["inside", "below", "above", "right", "left"],
-  gap = 6) {
-  const fitsInside = size.width + 2 * gap <= anchor.right - anchor.left &&
-    size.height + 2 * gap <= anchor.bottom - anchor.top;
-  const insideLeft = [anchor.left + gap, anchor.right - gap - size.width];
-  const insideTop = [anchor.top + gap, anchor.bottom - gap - size.height];
-  const spots = {
-    // vier Ecken: oben links, oben rechts, unten links, unten rechts
-    inside: fitsInside ? insideTop.flatMap(top => insideLeft.map(left => ({ left, top }))) : [],
-    below: [{ left: anchor.left, top: anchor.bottom + gap }],
-    above: [{ left: anchor.left, top: anchor.top - gap - size.height }],
-    right: [{ left: anchor.right + gap, top: anchor.top }],
-    left: [{ left: anchor.left - gap - size.width, top: anchor.top }],
+// Größter freier Teil von `usable` neben dem Bereich `anchor`: links, rechts, darüber oder darunter, jeweils über
+// die ganze Höhe bzw. Breite von `usable`. Ergebnis {side, rect}.
+export function freeRegion(anchor, usable) {
+  const sides = {
+    left: { ...usable, right: Math.min(anchor.left, usable.right) },
+    right: { ...usable, left: Math.max(anchor.right, usable.left) },
+    above: { ...usable, bottom: Math.min(anchor.top, usable.bottom) },
+    below: { ...usable, top: Math.max(anchor.bottom, usable.top) },
   };
   let best = null;
-  for (const [name, spot] of order.flatMap(name => spots[name].map(spot => [name, spot]))) {
-    const left = Math.max(gap, Math.min(spot.left, view.width - gap - size.width));
-    const top = Math.max(gap, Math.min(spot.top, view.height - gap - size.height));
-    const box = { left, top, right: left + size.width, bottom: top + size.height };
-    // Außerhalb des Bereichs soll das Feld ihn auch nicht verdecken.
-    const avoid = name === "inside" ? taken : [...taken, anchor];
-    const overlap = avoid.reduce((sum, other) => sum + overlapArea(box, other), 0);
-    if (overlap === 0) return box;
-    if (!best || overlap < best.overlap) best = { box, overlap };
+  for (const [side, rect] of Object.entries(sides)) {
+    if (!best || area(rect) > area(best.rect)) best = { side, rect };
   }
-  return best ? best.box : null;
+  return best;
 }
 
-// Seite beim Blättern (Variante c): bleibt zwischen 0 und count − 1.
+// Lage eines Texts der Größe {width, height} im freien Teil `region` (aus freeRegion): bei „center“ mittig darin,
+// sonst dicht am Bereich `anchor` und auf seine Mitte ausgerichtet, so weit der freie Teil reicht.
+export function textPosition(side, region, anchor, size, place, gap = GAP) {
+  const fit = (value, min, max) => Math.max(min, Math.min(value, max));
+  const midX = (region.left + region.right - size.width) / 2;
+  const midY = (region.top + region.bottom - size.height) / 2;
+  let left = midX;
+  let top = midY;
+  if (place === "beside") {
+    const alongX = fit((anchor.left + anchor.right - size.width) / 2, region.left + gap,
+      region.right - gap - size.width);
+    const alongY = fit((anchor.top + anchor.bottom - size.height) / 2, region.top + gap,
+      region.bottom - gap - size.height);
+    if (side === "right") [left, top] = [region.left + gap, alongY];
+    if (side === "left") [left, top] = [region.right - gap - size.width, alongY];
+    if (side === "below") [left, top] = [alongX, region.top + gap];
+    if (side === "above") [left, top] = [alongX, region.bottom - gap - size.height];
+  }
+  return { left, top, right: left + size.width, bottom: top + size.height };
+}
+
+// Seite beim Blättern: bleibt zwischen 0 und count − 1.
 export function turnPage(index, delta, count) {
   return Math.max(0, Math.min(count - 1, index + delta));
 }
@@ -131,19 +147,6 @@ function measureTopics() {
   }).filter(topic => topic.rect);
 }
 
-// Textfeld mit Überschrift und Text, gemessen und an den Bereich gelegt.
-function addTextBox(layer, topic, taken, view, order, width, prefix = "") {
-  const box = element("div", "tut-box");
-  box.append(element("b", "", prefix + topic.title), element("span", "", " " + topic.text));
-  box.style.width = width + "px";
-  layer.appendChild(box);
-  const placed = placeBox({ width, height: box.offsetHeight }, topic.rect, taken, view, order);
-  box.style.left = placed.left + "px";
-  box.style.top = placed.top + "px";
-  taken.push(placed);
-  return box;
-}
-
 function addFrame(layer, rect, className = "tut-frame") {
   const frame = element("div", className);
   setRect(frame, rect);
@@ -151,8 +154,31 @@ function addFrame(layer, rect, className = "tut-frame") {
   return frame;
 }
 
+function topicText(topic, tag = "span") {
+  const node = element("div", "tut-text");
+  node.append(element("b", "", topic.title), element(tag, "", (tag === "span" ? " " : "") + topic.text));
+  return node;
+}
+
+// a: Schrift verkleinern, bis der Text in seinen Rahmen passt (höchstens 15 px, mindestens 6 px).
+function shrinkToFit(node) {
+  for (let size = 15; size >= 6; size -= 0.5) {
+    node.style.fontSize = size + "px";
+    if (node.scrollHeight <= node.clientHeight && node.scrollWidth <= node.clientWidth) return;
+  }
+}
+
+function arrowButton(action, symbol, className, disabled) {
+  const button = element("button", className, symbol);
+  button.type = "button";
+  button.dataset.action = action;
+  button.disabled = disabled;
+  return button;
+}
+
 export function setupStartOverlay(audioEngine, { version, variant }) {
   const tutorialVariant = TUTORIAL_VARIANTS.includes(variant) ? variant : "a";
+  const paged = PAGED[tutorialVariant] ?? null;
 
   const overlay = element("div");
   overlay.id = "start-overlay";
@@ -176,25 +202,76 @@ export function setupStartOverlay(audioEngine, { version, variant }) {
 
   let open = false;
   let page = 0;
+  let pageCount = TOPICS.length;
   let shownTopic = null;
+  let track = null; // c4/c5: die Reihe der Seiten
+  let swipe = null; // c4/c5: {id, x} beim Wischen
 
-  function helpRect() {
-    const r = help.getBoundingClientRect();
-    return { left: r.left - 6, top: r.top - 6, right: r.right + 6, bottom: r.bottom + 6 };
+  function view() {
+    return { width: window.innerWidth, height: window.innerHeight };
+  }
+
+  // Wo bei den Blätter-Varianten Text stehen darf: ohne die Pfeile am Rand und ohne den Kreis oben rechts.
+  function usableRect() {
+    const { width, height } = view();
+    const strip = paged.arrows === "strips" ? Math.round(width * STRIP_SHARE) : GAP;
+    const bottom = paged.count === "bottom" || paged.arrows === "corners" ? height - 52 : height - GAP;
+    return { left: strip, top: GAP, right: width - Math.max(strip, 62), bottom };
+  }
+
+  // Scheinwerfer und Text einer Seite in `parent`.
+  function renderPage(parent, topic, withCount) {
+    const pad = 4;
+    const spot = { left: topic.rect.left - pad, top: topic.rect.top - pad,
+      right: topic.rect.right + pad, bottom: topic.rect.bottom + pad };
+    addFrame(parent, spot, "tut-spot");
+    const { side, rect: region } = freeRegion(spot, usableRect());
+    const text = topicText(topic, "p");
+    text.classList.add("free");
+    text.style.fontSize = paged.font + "px";
+    const width = Math.max(120, Math.min(paged.font * 26, region.right - region.left - 2 * GAP));
+    text.style.width = width + "px";
+    if (withCount) text.appendChild(element("div", "tut-count", `${page + 1}/${pageCount}`));
+    parent.appendChild(text);
+    const placed = textPosition(side, region, spot, { width, height: text.offsetHeight }, paged.place);
+    text.style.left = placed.left + "px";
+    text.style.top = placed.top + "px";
+  }
+
+  function addArrows() {
+    if (paged.arrows === "none") return;
+    const kind = `tut-arrow ${paged.arrows}`;
+    layer.append(arrowButton("prev", "‹", kind + " prev", page === 0),
+      arrowButton("next", "›", kind + " next", page === pageCount - 1));
+  }
+
+  function moveTrack(offset = 0) {
+    track.style.transform = `translateX(calc(${-page * 100}vw + ${offset}px))`;
+  }
+
+  function updateRow() {
+    moveTrack();
+    layer.querySelector(".tut-count").textContent = `${page + 1}/${pageCount}`;
+    for (const button of layer.querySelectorAll(".tut-arrow")) {
+      button.disabled = button.dataset.action === "prev" ? page === 0 : page === pageCount - 1;
+    }
   }
 
   function render() {
     layer.replaceChildren();
-    layer.className = `tut-${tutorialVariant}`;
-    const view = { width: window.innerWidth, height: window.innerHeight };
+    layer.className = `tut-${tutorialVariant}` + (paged ? " tut-paged" : "");
+    track = null;
     const topics = measureTopics();
-    const taken = [helpRect()];
+    pageCount = topics.length;
+    page = turnPage(page, 0, pageCount);
 
     if (tutorialVariant === "a") {
-      for (const topic of topics) addFrame(layer, topic.rect);
-      // Der große Bereich „Spielen“ zuletzt, er findet fast überall Platz.
-      for (const topic of [...topics.slice(1), topics[0]]) {
-        if (topic) addTextBox(layer, topic, taken, view, undefined, 210);
+      for (const topic of topics) {
+        const frame = addFrame(layer, topic.rect);
+        const text = topicText(topic);
+        text.classList.add("fit");
+        frame.appendChild(text);
+        shrinkToFit(text);
       }
     } else if (tutorialVariant === "b") {
       topics.forEach((topic, i) => {
@@ -211,39 +288,36 @@ export function setupStartOverlay(audioEngine, { version, variant }) {
         legend.appendChild(item);
       }
       // Über der Hauptklaviatur, unter ihrer Nummer; ohne Klaviatur in der unteren Hälfte.
+      const { width, height } = view();
       const keys = topics.find(topic => topic.targets.includes("#keyboard"))?.rect ??
-        { left: 0, top: view.height / 2, right: view.width, bottom: view.height };
+        { left: 0, top: height / 2, right: width, bottom: height };
       setRect(legend, { left: keys.left + 8, top: keys.top + 38, right: keys.right - 8, bottom: keys.bottom - 8 });
       layer.appendChild(legend);
-    } else if (tutorialVariant === "c") {
-      page = turnPage(page, 0, topics.length);
-      const topic = topics[page];
-      const pad = 4;
-      const spot = { left: topic.rect.left - pad, top: topic.rect.top - pad,
-        right: topic.rect.right + pad, bottom: topic.rect.bottom + pad };
-      addFrame(layer, spot, "tut-spot");
-      const panel = element("div", "tut-panel");
-      panel.append(element("b", "", topic.title), element("p", "", topic.text));
-      const nav = element("div", "tut-nav");
-      const prev = element("button", "", "‹");
-      prev.dataset.action = "prev";
-      prev.disabled = page === 0;
-      const next = element("button", "", "›");
-      next.dataset.action = "next";
-      next.disabled = page === topics.length - 1;
-      nav.append(prev, element("span", "", `${page + 1}/${topics.length}`), next);
-      panel.appendChild(nav);
-      const width = Math.min(300, view.width - 12);
-      panel.style.width = width + "px";
-      layer.appendChild(panel);
-      const placed = placeBox({ width, height: panel.offsetHeight }, spot, [...taken, spot], view,
-        ["below", "above", "right", "left", "inside"]);
-      panel.style.left = placed.left + "px";
-      panel.style.top = placed.top + "px";
+      // Verlauf unten, solange noch etwas folgt.
+      const markMore = () => legend.classList.toggle("more",
+        legend.scrollTop + legend.clientHeight < legend.scrollHeight - 2);
+      legend.addEventListener("scroll", markMore);
+      markMore();
+    } else if (paged && !paged.row) {
+      renderPage(layer, topics[page], paged.count === "text");
+      if (paged.count === "bottom") layer.appendChild(element("div", "tut-count bottom", `${page + 1}/${pageCount}`));
+      addArrows();
+    } else if (paged) {
+      track = element("div", "tut-track");
+      layer.appendChild(track);
+      topics.forEach(topic => {
+        const sheet = element("div", "tut-sheet");
+        track.appendChild(sheet);
+        renderPage(sheet, topic, false);
+      });
+      layer.appendChild(element("div", "tut-count bottom"));
+      addArrows();
+      updateRow();
     } else if (tutorialVariant === "g") {
       topics.forEach((topic, i) => {
         addFrame(layer, topic.rect, "tut-frame faint");
         const ask = element("button", "tut-ask", "?");
+        ask.type = "button";
         ask.dataset.action = "topic";
         ask.dataset.topic = String(i);
         ask.style.left = topic.rect.left + 4 + "px";
@@ -251,8 +325,9 @@ export function setupStartOverlay(audioEngine, { version, variant }) {
         layer.appendChild(ask);
       });
       if (shownTopic !== null && topics[shownTopic]) {
-        addTextBox(layer, topics[shownTopic], taken, view, ["below", "above", "right", "left", "inside"], 240)
-          .classList.add("bubble");
+        const text = topicText(topics[shownTopic], "p");
+        text.classList.add("center");
+        layer.appendChild(text);
       }
     }
   }
@@ -273,8 +348,41 @@ export function setupStartOverlay(audioEngine, { version, variant }) {
     help.classList.add("flash");
   }
 
-  overlay.addEventListener("pointerdown", event => event.preventDefault());
+  function turn(delta) {
+    page = turnPage(page, delta, pageCount);
+    if (track) updateRow();
+    else render();
+  }
+
+  overlay.addEventListener("pointerdown", event => {
+    event.preventDefault();
+    if (open && track && !swipe) {
+      swipe = { id: event.pointerId, x: event.clientX };
+      track.classList.add("dragging");
+    }
+  });
+  overlay.addEventListener("pointermove", event => {
+    if (swipe && event.pointerId === swipe.id) moveTrack(event.clientX - swipe.x);
+  });
+  overlay.addEventListener("pointercancel", event => {
+    if (!swipe || event.pointerId !== swipe.id) return;
+    swipe = null;
+    track.classList.remove("dragging");
+    moveTrack();
+  });
+
   overlay.addEventListener("pointerup", event => {
+    if (swipe) {
+      if (event.pointerId !== swipe.id) return;
+      const dx = event.clientX - swipe.x;
+      swipe = null;
+      track.classList.remove("dragging");
+      if (Math.abs(dx) > SWIPE_PX) {
+        turn(dx < 0 ? 1 : -1);
+        return;
+      }
+      moveTrack();
+    }
     const action = event.target.closest("[data-action]")?.dataset.action;
     if (!open) {
       if (action === "help") {
@@ -287,12 +395,14 @@ export function setupStartOverlay(audioEngine, { version, variant }) {
       return;
     }
     if (action === "help") setOpen(false);
-    else if (action === "prev" || action === "next") {
-      page = turnPage(page, action === "prev" ? -1 : 1, TOPICS.length);
-      render();
-    } else if (action === "topic") {
+    else if (action === "prev" || action === "next") turn(action === "prev" ? -1 : 1);
+    else if (action === "topic") {
       const topic = Number(event.target.closest("[data-topic]").dataset.topic);
       shownTopic = shownTopic === topic ? null : topic;
+      render();
+    } else if (shownTopic !== null) {
+      // g: Jeder Tipp schließt die offene Erklärung.
+      shownTopic = null;
       render();
     } else flashHelp();
   });
