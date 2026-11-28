@@ -851,8 +851,12 @@ body.rotated #app {
   background: #0b0c0d;
   border: 1px solid #333;
   padding: 3px;
-  white-space: pre;
-  overflow: auto;
+  /* Z3.11: lange Zeilen umbrechen statt waagrecht scrollen; Scrollbalken dunkel statt hell. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: #444 transparent;
 }
 #tuning-editor-copy { grid-area: copy; }
 #tuning-editor-cancel { grid-area: cancel; }
