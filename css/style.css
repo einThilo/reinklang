@@ -743,8 +743,8 @@ body.rotated #app {
 /* ⇤, 1. und „Stimmung aus“ reagieren beim Anpassen nicht und sind ausgegraut. */
 #harmony-keyboard.editing .special { opacity: 0.3; }
 
-/* Z3.9: Alles untereinander: Hinweis, Name, Meldung, Abbrechen und Speichern, unten die Textbox mit „Stimmung
-   kopieren“ daneben; die Textbox ist editierbar (Z3.10). */
+/* Z3.9, Z3.10: Alles untereinander: Hinweis, Name, Abbrechen und Speichern, die Meldung direkt über der Textbox,
+   unten die Textbox (editierbar, niedrig) mit „Stimmung kopieren“ daneben. */
 :is(#tuning-editor, #tuning-paste, #tuning-paste-side) {
   grid-area: 1 / 4 / 6 / 8;
   z-index: 5;
@@ -760,19 +760,19 @@ body.rotated #app {
   text-align: center;
 }
 #tuning-editor {
-  grid-template-rows: auto auto auto minmax(0, 1fr) minmax(0, 1.5fr);
+  grid-template-rows: auto minmax(0, 1fr) minmax(0, 1.3fr) auto minmax(0, 0.8fr);
   grid-template-areas:
     "hint hint hint hint"
     "name name name name"
-    "message message message message"
     "cancel cancel save save"
+    "message message message message"
     "text text text copy";
 }
 :is(#tuning-editor, #tuning-paste, #tuning-paste-side)[hidden] { display: none; }
 #tuning-editor p { margin: 0; }
 #tuning-editor .tuning-editor-hint { grid-area: hint; align-self: center; }
-#tuning-editor .tuning-editor-name { grid-area: name; display: flex; align-items: center; gap: 6px; text-align: left; }
-#tuning-editor .tuning-editor-name span { font-size: 0.75em; opacity: 0.85; }
+#tuning-editor .tuning-editor-name { grid-area: name; display: flex; align-items: stretch; gap: 6px; text-align: left; }
+#tuning-editor .tuning-editor-name span { align-self: center; font-size: 0.75em; opacity: 0.85; }
 #tuning-editor-name {
   flex: 1 1 auto;
   min-width: 0;
