@@ -5,30 +5,51 @@ const MIN_GAIN = 0.001;
 // K8: doppelter Pegel gegenüber früher (0,3), damit es am Handy lauter ist; der Kompressor fängt ihn ab.
 const MASTER_GAIN = 0.6;
 
-// K7.1 Prototyp „laut“: hinter dem Kompressor verstärkt eine weiche Sättigung (tanh) leise Stellen um
-// SATURATION_DRIVE / tanh(SATURATION_DRIVE) und flacht die Spitzen rund ab.
-const SATURATION_DRIVE = 2.5;
-const SATURATION_POINTS = 2049;
+// K7.1 Prototyp „Kompressor“.
+const KOMP_THRESHOLD = -24;
+const KOMP_RELEASE = 0.25;
+// Der Kompressor hebt bei niedriger Schwelle weniger an; +4 dB danach bringen die Spitzen wieder auf heute.
+const KOMP_POST_GAIN = 1.6;
 
-export function saturationCurve(drive = SATURATION_DRIVE, points = SATURATION_POINTS) {
-  const curve = new Float32Array(points);
-  for (let i = 0; i < points; i++) {
-    const x = (2 * i) / (points - 1) - 1;
-    curve[i] = Math.tanh(drive * x) / Math.tanh(drive);
-  }
-  return curve;
-}
-
-// Größter Ausschlag einer Welle aus Sinus-Teiltönen (Index = Nummer des Teiltons), über eine Periode abgetastet.
-export function wavePeak(amplitudes, samples = 1024) {
+// Größter Ausschlag einer Welle aus Teiltönen (Index = Nummer des Teiltons; Sinus- und wahlweise
+// Kosinus-Anteile), über eine Periode abgetastet.
+export function wavePeak(sines, cosines = null, samples = 1024) {
   let peak = 0;
   for (let i = 0; i < samples; i++) {
     const phase = (2 * Math.PI * i) / samples;
     let v = 0;
-    for (let k = 1; k < amplitudes.length; k++) if (amplitudes[k]) v += amplitudes[k] * Math.sin(k * phase);
+    for (let k = 1; k < sines.length; k++) {
+      if (sines[k]) v += sines[k] * Math.sin(k * phase);
+      if (cosines?.[k]) v += cosines[k] * Math.cos(k * phase);
+    }
     peak = Math.max(peak, Math.abs(v));
   }
   return peak;
+}
+
+// K7.1 Prototyp „Phasen“: Die Teiltöne bekommen Phasen nach Schroeder (für ungleich starke Teiltöne), damit
+// sich ihre Spitzen nicht addieren. Danach wird die Welle auf die Spitze der unveränderten Welle gebracht; sie
+// enthält dann mehr Energie, ohne Verzerrung. Liefert Sinus- und Kosinus-Anteile.
+export function spreadPhases(amplitudes) {
+  const total = amplitudes.reduce((sum, a) => sum + a * a, 0);
+  const sines = new Float32Array(amplitudes.length);
+  const cosines = new Float32Array(amplitudes.length);
+  if (total === 0) return { sines, cosines };
+
+  let phase = 0;
+  let cumulative = 0;
+  for (let k = 1; k < amplitudes.length; k++) {
+    phase -= 2 * Math.PI * cumulative;
+    cumulative += (amplitudes[k] * amplitudes[k]) / total;
+    sines[k] = amplitudes[k] * Math.cos(phase);
+    cosines[k] = amplitudes[k] * Math.sin(phase);
+  }
+  const scale = wavePeak(amplitudes) / wavePeak(sines, cosines);
+  for (let k = 1; k < amplitudes.length; k++) {
+    sines[k] *= scale;
+    cosines[k] *= scale;
+  }
+  return { sines, cosines };
 }
 
 // K7.1 Bass: Handylautsprecher geben unter etwa 200–300 Hz kaum etwas wieder. Bei tiefen Tönen werden Teiltöne
@@ -197,19 +218,21 @@ export class AudioEngine {
       this.master.connect(this.limiter);
       this.limiter.connect(this.ctx.destination);
 
-      // K7.1 Prototyp: zweite Kette für Instrumente mit `kette: "laut"`, gleicher Kompressor, danach Sättigung.
-      this.lautMaster = this.ctx.createGain();
-      this.lautMaster.gain.value = MASTER_GAIN;
-      this.lautLimiter = this.ctx.createDynamicsCompressor();
-      for (const name of ["threshold", "knee", "ratio", "attack", "release"]) {
-        this.lautLimiter[name].value = this.limiter[name].value;
-      }
-      this.saturation = this.ctx.createWaveShaper();
-      this.saturation.curve = saturationCurve();
-      this.saturation.oversample = "4x";
-      this.lautMaster.connect(this.lautLimiter);
-      this.lautLimiter.connect(this.saturation);
-      this.saturation.connect(this.ctx.destination);
+      // K7.1 Prototyp: zweite Kette für Instrumente mit `kette: "kompressor"`. Der Kompressor regelt früher und
+      // lässt langsamer los; er hebt den Pegel danach selbst wieder an, ohne die Welle zu verbiegen.
+      this.kompMaster = this.ctx.createGain();
+      this.kompMaster.gain.value = MASTER_GAIN;
+      this.kompLimiter = this.ctx.createDynamicsCompressor();
+      this.kompLimiter.threshold.value = KOMP_THRESHOLD;
+      this.kompLimiter.knee.value = 6.0;
+      this.kompLimiter.ratio.value = 20.0;
+      this.kompLimiter.attack.value = 0.003;
+      this.kompLimiter.release.value = KOMP_RELEASE;
+      this.kompPost = this.ctx.createGain();
+      this.kompPost.gain.value = KOMP_POST_GAIN;
+      this.kompMaster.connect(this.kompLimiter);
+      this.kompLimiter.connect(this.kompPost);
+      this.kompPost.connect(this.ctx.destination);
     }
 
     // Ein Anschlag während `silence` bricht das Anhalten ab (S19).
@@ -223,9 +246,9 @@ export class AudioEngine {
     }
   }
 
-  // Beide Ketten (K7.1): die bisherige und die laute.
+  // Beide Ketten (K7.1): die bisherige und die mit stärkerem Kompressor.
   masters() {
-    return [this.master, this.lautMaster];
+    return [this.master, this.kompMaster];
   }
 
   restoreMaster() {
@@ -289,8 +312,10 @@ export class AudioEngine {
     let wave = this.waves.get(key);
     if (!wave) {
       const instrument = this.instruments[instrumentKey];
-      const sines = harmonicAmplitudes(instrument, baseFreq, this.ctx.sampleRate / 2);
-      const cosines = new Float32Array(sines.length);
+      const amplitudes = harmonicAmplitudes(instrument, baseFreq, this.ctx.sampleRate / 2);
+      const { sines, cosines } = instrument.phasen
+        ? spreadPhases(amplitudes)
+        : { sines: amplitudes, cosines: new Float32Array(amplitudes.length) };
       wave = this.ctx.createPeriodicWave(cosines, sines, { disableNormalization: true });
       this.waves.set(key, wave);
     }
@@ -303,7 +328,7 @@ export class AudioEngine {
     const instrumentKey = this.currentInstrument;
     const gain = this.ctx.createGain();
     gain.gain.value = 0;
-    gain.connect(this.instruments[instrumentKey].kette === "laut" ? this.lautMaster : this.master);
+    gain.connect(this.instruments[instrumentKey].kette === "kompressor" ? this.kompMaster : this.master);
 
     const osc = this.ctx.createOscillator();
     osc.setPeriodicWave(this.getWave(instrumentKey, baseFreq));

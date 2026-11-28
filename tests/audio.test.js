@@ -39,14 +39,13 @@ class FakeAudioContext {
   createDynamicsCompressor() {
     return node({ threshold: param(), knee: param(), ratio: param(), attack: param(), release: param() });
   }
-  createWaveShaper() { return node({ curve: null, oversample: "none" }); }
   createPeriodicWave() { return {}; }
   suspend() { this.state = "suspended"; }
   resume() { this.state = "running"; }
 }
 globalThis.window = { AudioContext: FakeAudioContext };
 
-const { AudioEngine, harmonicAmplitudes, preferPlayback, wavePeak } = await import("../js/audio.js");
+const { AudioEngine, harmonicAmplitudes, preferPlayback, wavePeak, spreadPhases } = await import("../js/audio.js");
 const { INSTRUMENTS } = await import("../js/instruments.js");
 
 test("preferPlayback: setzt die Audio-Sitzung auf playback, wo es sie gibt (Z13)", () => {
@@ -250,14 +249,14 @@ test("S19: silence blendet aus, beendet alle Stimmen und hält den Klang an; ens
 
   engine.silence();
   assert.deepEqual(engine.master.gain.calls.at(-1), ["linearRampToValueAtTime", 0, 0.05]);
-  assert.deepEqual(engine.lautMaster.gain.calls.at(-1), ["linearRampToValueAtTime", 0, 0.05]);
+  assert.deepEqual(engine.kompMaster.gain.calls.at(-1), ["linearRampToValueAtTime", 0, 0.05]);
   engine.run();
 
   assert.ok(voices.every(voice => voice.finished && voice.osc.stopped !== null));
   assert.equal(engine.voiceAt(60), undefined);
   assert.equal(engine.ctx.state, "suspended");
   assert.equal(engine.master.gain.value, 0.6);
-  assert.equal(engine.lautMaster.gain.value, 0.6);
+  assert.equal(engine.kompMaster.gain.value, 0.6);
 
   engine.ensureStarted();
   assert.equal(engine.ctx.state, "running");
@@ -283,24 +282,28 @@ test("K8: doppelter Pegel mit hartem Begrenzer ab −12 dB", () => {
 });
 
 // --- K7.1 ---
-test("K7.1: Instrumente mit kette „laut“ gehen über Sättigung, die übrigen über die bisherige Kette", () => {
+test("K7.1: Instrumente mit kette „kompressor“ gehen über den stärkeren Kompressor, die übrigen wie bisher", () => {
   const engine = makeEngine("piano");
   engine.noteOn(60, 261.63);
   assert.deepEqual(engine.voiceAt(60).gain.connectedTo, [engine.master]);
 
-  engine.setInstrument("piano_laut");
+  engine.setInstrument("piano_kompressor");
   engine.noteOn(62, 293.66);
-  assert.deepEqual(engine.voiceAt(62).gain.connectedTo, [engine.lautMaster]);
-  assert.ok(engine.saturation.curve.length > 0);
+  assert.deepEqual(engine.voiceAt(62).gain.connectedTo, [engine.kompMaster]);
+  assert.equal(engine.kompLimiter.threshold.value, -24);
 });
 
-test("K7.1: Sättigung ist ungerade, monoton und reicht bis ±1", () => {
-  const engine = new AudioEngine("piano");
-  engine.ensureStarted();
-  const c = engine.saturation.curve;
-  assert.ok(Math.abs(c[0] + 1) < 1e-6 && Math.abs(c[c.length - 1] - 1) < 1e-6);
-  for (let i = 1; i < c.length; i++) assert.ok(c[i] > c[i - 1]);
-  assert.ok(Math.abs(c[(c.length - 1) / 2]) < 1e-6);
+test("K7.1 Phasen: gleiche Teiltonstärken und gleiche Spitze, aber mehr Energie", () => {
+  const amplitudes = harmonicAmplitudes(INSTRUMENTS.piano_phasen, 130.8, 24000);
+  const { sines, cosines } = spreadPhases(amplitudes);
+  const energy = (s, c) => s.reduce((sum, v, k) => sum + v * v + (c ? c[k] * c[k] : 0), 0);
+  const ratios = [];
+  for (let k = 1; k < amplitudes.length; k++) {
+    if (amplitudes[k]) ratios.push(Math.hypot(sines[k], cosines[k]) / Math.abs(amplitudes[k]));
+  }
+  assert.ok(Math.max(...ratios) - Math.min(...ratios) < 1e-4);
+  assert.ok(Math.abs(wavePeak(sines, cosines) - wavePeak(amplitudes)) < 1e-3);
+  assert.ok(energy(sines, cosines) > energy(amplitudes) * 1.2);
 });
 
 test("K7.1 Bass: tiefer Ton mit schwächerem Grundton und stärkeren Obertönen, gleiche Spitze", () => {
