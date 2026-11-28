@@ -756,6 +756,24 @@ body.layout-block4 :is(#tuning, #instrument) .picker-label { border-radius: 0 0 
 body.layout-block4 :is(#fullscreen-toggle, #tuning-editor-copy, #tuning-editor-cancel, #tuning-editor-save,
   #tuning-paste-cancel, #tuning-paste-add, #tuning-paste-copy) { border-radius: var(--rund); }
 body.layout-block4 :is(button, .picker-label)::after { border-radius: inherit; }
+/* Hinter den gerundeten Listen der dunkle Grund, nicht das Hell der Grundregeln. */
+body.layout-block4 .sound-control-group { background: transparent; }
+/* Fugen: innerhalb eines Blocks bleibt die Linie (2 px), nach außen hat jeder Block einen Abstand --fuge, sodass
+   zwischen zwei Blöcken eine breitere Fuge entsteht. */
+body.layout-block4 { --fuge: max(2px, 0.6vmin); }
+body.layout-block4 :is(#keyboard-tools button, .tone-btn, .transpose-label, #pitch button, #fullscreen-toggle,
+  .sustain-release-half, #tuning, #instrument) { width: auto; height: auto; margin: 0; }
+body.layout-block4 #keyboard-tools :is([data-action="decKeys"], [data-action="octDown"], [data-action="semiDown"]) {
+  margin: var(--fuge) 0 var(--fuge) var(--fuge);
+}
+body.layout-block4 #keyboard-tools :is([data-action="incKeys"], [data-action="octUp"], [data-action="semiUp"]) {
+  margin: var(--fuge) var(--fuge) var(--fuge) 0;
+}
+body.layout-block4 :is(#btn-trans-up, #btn-pitch-up, #btn-release) { margin: var(--fuge) var(--fuge) 0; }
+body.layout-block4 :is(#btn-trans-down, #btn-pitch-down, #btn-sustain) { margin: 0 var(--fuge) var(--fuge); }
+body.layout-block4 .transpose-label { margin: 0 var(--fuge); }
+body.layout-block4 #tone-input { margin: 0 var(--fuge); width: calc(100% - 2 * var(--fuge)); }
+body.layout-block4 :is(#fullscreen-toggle, #tuning, #instrument) { margin: var(--fuge); }
 
 /* L10 (js/orientation.js): Im Hochformat wird die App gedreht, ihre Oberkante
    liegt rechts. Die Maße kommen aus dem Fenster (--win-w, --win-h), weil 100vh am Handy die Leisten
