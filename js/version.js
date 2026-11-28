@@ -5,4 +5,4 @@ export const VERSION = "v0.4";
 
 // Stand (Z26): auf Test-Branches vor jedem Handytest auf die aktuelle Zeit setzen („JJJJ-MM-TT HH:MM“), damit man
 // sieht, ob die neue Fassung geladen ist. Vor jedem Push auf main leer setzen, dann steht nur die Versionsnummer da.
-export const STAND = "2026-11-28 20:51";
+export const STAND = "2026-11-28 21:14";
