@@ -559,7 +559,7 @@ body:not(.ready) #app {
 
 /* ============================================================
    Design der Vorgabe block4 (Z12.1), aus werkzeug/design.html (Variante z1).
-   Einstellungen dunkel, Schrift in der Farbe ihrer Gruppe. Sustain grau mit Balken in der Spielfarbe,
+   Einstellungen dunkel, Schrift in der Farbe ihrer Gruppe. Sustain grau ohne Balken,
    eingeschaltet gefärbt; Release dunkel, Balken solange es gehaltene Töne gibt. Gehaltene Tasten in der
    Spielfarbe, gedrückte hellgrau. Gemischte Farbtöne stehen als feste Werte da (ohne color-mix).
    ============================================================ */
@@ -609,7 +609,7 @@ body.layout-block4 #tone-input::-webkit-outer-spin-button { -webkit-appearance: 
 body.layout-block4 #btn-sustain {
   background: #33363b;
   color: #ddd;
-  box-shadow: inset 0 7px 0 var(--play), inset 0 0 0 1px #000;
+  box-shadow: inset 0 0 0 1px #000;
 }
 body.layout-block4 #btn-sustain.selected { background: #a13a34; color: #fff; }
 body.layout-block4 #btn-release { background: #1c1d20; color: #999; box-shadow: inset 0 0 0 1px #000; }
