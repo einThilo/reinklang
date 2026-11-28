@@ -137,14 +137,14 @@ export function withDegreeValue(tuning, degree, value) {
   return { name: tuning.name, values, ratios };
 }
 
-// Freie Cent-Eingabe als Wert: begrenzt auf 0–1200, zwei Nachkommastellen (`386.00`). Keine Zahl ergibt null.
+// Freie Cent-Eingabe als Wert: begrenzt auf 0–2400 (zwei Oktaven, Z3.12), zwei Nachkommastellen (`386.00`). Keine Zahl ergibt null.
 export function centsToValue(cents) {
   if (typeof cents !== "number" || !Number.isFinite(cents)) return null;
-  return Math.max(0, Math.min(1200, cents)).toFixed(2);
+  return Math.max(0, Math.min(2400, cents)).toFixed(2);
 }
 
 // ▲/▼ am Cent-Feld (Z3.12): springt auf die nächste ganze Zahl in Richtung `direction` (+1 oder −1), begrenzt auf
-// 0–1200. Was gerundet auf zwei Stellen schon ganz ist (wie angezeigt), zählt als ganz: 702,00 → 703.
+// 0–2400. Was gerundet auf zwei Stellen schon ganz ist (wie angezeigt), zählt als ganz: 702,00 → 703.
 export function stepCents(cents, direction) {
   const shown = Math.round(cents * 100) / 100;
   const whole = Number.isInteger(shown);

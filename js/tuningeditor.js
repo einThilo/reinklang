@@ -387,7 +387,7 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, tuningC
     });
   }
 
-  // Das Cent-Feld übernimmt beim Abschicken (Enter oder Tipp außerhalb), wie der Stimmton; begrenzt auf 0–1200.
+  // Das Cent-Feld übernimmt beim Abschicken (Enter oder Tipp außerhalb), wie der Stimmton; begrenzt auf 0–2400.
   centsInput.addEventListener("change", () => {
     const value = centsInput.value === "" ? null : centsToValue(Number(centsInput.value));
     if (value !== null && selectedDegree !== null) applyValue(value, { scroll: true });

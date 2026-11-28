@@ -264,11 +264,12 @@ test("withDegreeValue: Grad 0 und 12 sind nicht änderbar, unlesbare Werte werde
   assert.throws(() => withDegreeValue(copy, 4, "abc"));
 });
 
-test("centsToValue begrenzt auf 0–1200 und schreibt zwei Nachkommastellen", () => {
+test("centsToValue begrenzt auf 0–2400 und schreibt zwei Nachkommastellen", () => {
   assert.equal(centsToValue(386.3137), "386.31");
   assert.equal(centsToValue(386), "386.00");
   assert.equal(centsToValue(-5), "0.00");
-  assert.equal(centsToValue(1500), "1200.00");
+  assert.equal(centsToValue(1500), "1500.00");
+  assert.equal(centsToValue(3000), "2400.00");
   assert.equal(centsToValue(NaN), null);
 });
 
@@ -384,14 +385,15 @@ test("addCustomTunings: doppelter Name, die letzte Zeile gilt an ihrer Stelle", 
   assert.deepEqual(result.customTunings["own:A"].values, TUNINGS.equal.values);
 });
 
-test("stepCents springt auf die nächste ganze Zahl in Pfeilrichtung, begrenzt auf 0–1200 (Z3.12)", () => {
+test("stepCents springt auf die nächste ganze Zahl in Pfeilrichtung, begrenzt auf 0–2400 (Z3.12)", () => {
   assert.equal(stepCents(701.96, 1), "702.00");
   assert.equal(stepCents(701.96, -1), "701.00");
   assert.equal(stepCents(702, 1), "703.00");
   assert.equal(stepCents(702, -1), "701.00");
   assert.equal(stepCents(701.9999999, 1), "703.00");
-  assert.equal(stepCents(1199.5, 1), "1200.00");
-  assert.equal(stepCents(1200, 1), "1200.00");
+  assert.equal(stepCents(1200, 1), "1201.00");
+  assert.equal(stepCents(2399.5, 1), "2400.00");
+  assert.equal(stepCents(2400, 1), "2400.00");
   assert.equal(stepCents(0.4, -1), "0.00");
   assert.equal(stepCents(0, -1), "0.00");
 });
