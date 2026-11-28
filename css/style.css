@@ -740,10 +740,8 @@ body.layout-block4 button:active::after,
 body.layout-block4 .sound-control-group:active .picker-label::after { opacity: 0.3; }
 
 /* Z12.9: Zusammengehörige Knöpfe sind außen abgerundet, die Trennlinie zwischen ihnen bleibt; Zahlfelder in der Mitte
-   eckig. Radius relativ zum Bildschirm, mindestens so stark wie bei den Häusern. Zum Testen ?rund=klein|gross. */
+   eckig. Radius relativ zum Bildschirm, stärker als bei den Häusern. */
 body.layout-block4 { --rund: 3vmin; }
-body.layout-block4.rund-klein { --rund: 2vmin; }
-body.layout-block4.rund-gross { --rund: 4.5vmin; }
 body.layout-block4 #keyboard-tools :is([data-action="decKeys"], [data-action="octDown"], [data-action="semiDown"]) {
   border-radius: var(--rund) 0 0 var(--rund);
 }
