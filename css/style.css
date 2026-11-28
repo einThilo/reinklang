@@ -447,7 +447,9 @@ body:not(.ready) #app {
    Taste breit und gleich gefärbt; Lage und Breite setzt harmony.js. Untere Häuser (weiße Tasten):
    flache Unterkante, senkrechte Seiten, Dach von 63 % bis zur Spitze bei 39 % der Höhe. Obere Häuser
    (schwarze Tasten und Sonderhäuser): umgedreht, Dach von 37 % bis zur Spitze bei 61 %; zwischen
-   den Reihen bleiben 2 % Abstand. Die Form begrenzt auch die Fläche, die auf Berührung reagiert. */
+   den Reihen bleiben 2 % Abstand. Die Form begrenzt auch die Fläche, die auf Berührung reagiert.
+   Das ist nur die Form bis zur ersten Messung: Danach setzt harmony.js die abgerundete Form mit aufliegenden
+   oberen Häusern in Pixeln (Z12.7) und den Schatten der oberen auf den unteren als --shadow. */
 #harmony-keyboard .keyboard {
   background: #333;
 }
@@ -509,6 +511,14 @@ body:not(.ready) #app {
 #harmony-keyboard .special[data-special="right"] .special-label { right: 50%; }
 #harmony-keyboard .special.selected { background: #1fb5b5; }
 #harmony-keyboard .special[data-special="middle"] { background: #d22; }
+/* Z12.7: Schatten der oberen Häuser, unter Cent-Anzeige und Beschriftung. */
+#harmony-keyboard .house::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--shadow, none) no-repeat 0 0 / 100% 100%;
+}
 /* W7: unsichtbar, aber antippbar (visibility: hidden nähme keine Berührung an). */
 #harmony-keyboard .special.hidden { opacity: 0; }
 
@@ -684,6 +694,8 @@ body.layout-block4 #tuning.inactive .picker-label .val { color: #888; }
    Fundament hin, die umgedrehten oberen zum Dach hin; dazu ein Schatten unter der ganzen Harmonieklaviatur.
    „⇤“ und „1.“ in der Stimmungsfarbe, „⇤“ größer, „1.“ etwas weniger. */
 body.layout-block4 #harmony-keyboard .keyboard { filter: drop-shadow(0 3px 2px #000); }
+/* Z12.7: eine schmale Linie zwischen Harmonieklaviatur und Hauptklaviatur. */
+body.layout-block4 #harmony-keyboard { margin-bottom: 2px; }
 body.layout-block4 #harmony-keyboard .key:not(.active):not(.special) {
   background: linear-gradient(to bottom, #2a2d32, #5a5f67);
 }

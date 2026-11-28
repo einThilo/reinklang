@@ -96,3 +96,34 @@ test("W7: Lücke e–f stellt das Tuning nur wieder her, wenn es schon einmal an
   assert.deepEqual(middleHouseChange(false, true), { useTuning: true });
   assert.equal(middleHouseChange(false, false), null);
 });
+
+const { roundedPath, houseShapes } = await import("../js/harmony.js");
+
+test("Z12.7: Umriss mit runden Ecken; Ecken mit Radius 0 bleiben spitz", () => {
+  // Quadrat 10 × 10, nur die Ecke rechts unten mit Radius 2: Bogen von (10, 8) nach (8, 10).
+  assert.equal(roundedPath([[0, 0, 0], [10, 0, 0], [10, 10, 2], [0, 10, 0]]),
+    "M0 0L10 0L10 8A2 2 0 0 1 8 10L0 10Z");
+});
+
+test("Z12.7: Radius wächst mit der Hausbreite", () => {
+  const radius = W => Number(houseShapes(W, 140)[0].path.match(/A([\d.]+)/)[1]);
+  assert.equal(radius(700), 12);   // Haus 100 px breit, 12 %
+  assert.equal(radius(1400), 24);
+});
+
+test("Z12.7: Untere Häuser reichen ohne Fuge unter die oberen und haben deren Schatten", () => {
+  const H = 100, W = 700;
+  const shapes = houseShapes(W, H);
+  const houses = houseLayout();
+  const c = shapes[0];
+  // Das obere Dach reicht von 37 % bis 61 %; das untere liegt 3 px (3 % von 100 px) darüber.
+  assert.equal(c.top, 34);
+  assert.equal(c.top + c.height, H);
+  assert.match(c.path, /^M50 0L99 24L/);   // Spitze oben, Dachansatz 24 % der Höhe tiefer
+  // c hat oben links „⇤“ und oben rechts cis als Nachbarn.
+  assert.deepEqual(c.shadows.map(s => houses[s.index].special ?? houses[s.index].offset), ["left", 1]);
+  // e (Index 2) liegt unter d♯ und der Lücke e–f.
+  assert.deepEqual(shapes[2].shadows.map(s => houses[s.index].special ?? houses[s.index].offset), [3, "middle"]);
+  // Obere Häuser haben keinen eigenen Schatten.
+  shapes.filter((s, i) => houses[i].row === "upper").forEach(s => assert.equal(s.shadows, undefined));
+});

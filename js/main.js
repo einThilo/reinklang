@@ -222,6 +222,7 @@ function setupHarmony(harmonyKeyboard, updateRootHighlight, tuningEditor) {
       if (mode) element.classList.toggle("selected", state.useTuning && state.harmonyMode === mode);
       else element.classList.toggle("hidden", !state.useTuning);
     }
+    harmonyKeyboard.updateShapes();
   }
 
   // W7: ob das Tuning in dieser Sitzung schon einmal an war; erst dann stellt die leere Lücke es wieder her.
