@@ -1,6 +1,6 @@
 // Stimmungen kopieren/einfügen (Z3.5): Links über der Harmonieklaviatur nimmt eine Textbox Text im Format von
 // „Stimmungen kopieren“ an, die Meldung darunter zeigt laufend, was erkannt wurde, oder die erste fehlerhafte Zeile.
-// Rechts stehen die eigenen Stimmungen zum Kopieren. „Hinzufügen“ setzt die eingefügten oben in die eigenen; bei
+// Neben der Meldung stehen Abbrechen und Hinzufügen, rechts die eigenen Stimmungen zum Kopieren (Z3.10). „Hinzufügen“ setzt die eingefügten oben in die eigenen; bei
 // genau einer wird sie gewählt. Das Tuning bleibt, wie es ist. Die Rechnung liegt in `tuning.js`.
 
 import { state, setStates } from "./state.js";
@@ -38,7 +38,7 @@ export function setupTuningPaste({ panel, side, tuningControl }) {
   const textBox = panel.querySelector("#tuning-paste-text");
   const message = panel.querySelector("#tuning-paste-message");
   const ownText = side.querySelector("#tuning-paste-own");
-  const addButton = side.querySelector("#tuning-paste-add");
+  const addButton = panel.querySelector("#tuning-paste-add");
   let result = checkTuningText("");
 
   function check() {
@@ -76,7 +76,7 @@ export function setupTuningPaste({ panel, side, tuningControl }) {
 
   textBox.addEventListener("input", check);
   addButton.addEventListener("click", add);
-  side.querySelector("#tuning-paste-cancel").addEventListener("click", close);
+  panel.querySelector("#tuning-paste-cancel").addEventListener("click", close);
   setupCopyButton(side.querySelector("#tuning-paste-copy"), ownText);
   // Ein Tipp außerhalb nimmt den Cursor heraus, damit die Bildschirmtastatur beim Spielen zugeht.
   document.addEventListener("pointerdown", event => {

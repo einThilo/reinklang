@@ -805,30 +805,34 @@ body.layout-block4 #tuning-editor-save { --c: var(--save); }
 body.layout-block4 #tuning-editor-cancel { --c: var(--cancel); }
 #tuning-editor-save:disabled { opacity: 0.35; }
 
-/* Z3.5: Kopieren/Einfügen. Links über der Harmonieklaviatur die Einfüge-Textbox, darunter die Meldung; rechts oben
-   die eigenen Stimmungen mit „Stimmungen kopieren“, darunter groß Abbrechen und Hinzufügen. */
+/* Z3.5, Z3.10: Kopieren/Einfügen. Links über der Harmonieklaviatur die Einfüge-Textbox, darunter die Meldung mit
+   Abbrechen und Hinzufügen daneben; rechts „Aktuelle Stimmungen:“, die eigenen Stimmungen und darunter „Stimmungen
+   kopieren“. */
 #tuning-paste {
   grid-area: 2 / 2 / 6 / 4;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
-  grid-template-areas: "text" "message";
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) minmax(0, 0.45fr);
+  grid-template-areas: "text text text" "message cancel add";
 }
 #tuning-paste-side {
-  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) minmax(0, 0.35fr);
   grid-template-areas:
-    "own own own copy"
-    "cancel cancel add add";
+    "label label label label"
+    "own own own own"
+    "copy copy copy copy";
 }
-#tuning-paste p { margin: 0; }
+:is(#tuning-paste, #tuning-paste-side) p { margin: 0; }
+#tuning-paste-own-label { grid-area: label; text-align: left; font-size: 0.8em; }
+#tuning-paste-text::placeholder { color: #777; font-family: sans-serif; }
 :is(#tuning-paste-text, #tuning-editor-text) { color: #eee; }
 #tuning-paste-own { grid-area: own; }
-#tuning-paste-message { grid-area: message; font-size: 0.7em; text-align: left; }
+#tuning-paste-message { grid-area: message; align-self: center; font-size: 0.7em; text-align: left; }
 #tuning-paste-message.error { color: #e88; }
 #tuning-paste-copy { grid-area: copy; }
 #tuning-paste-cancel { grid-area: cancel; }
 #tuning-paste-add { grid-area: add; }
 body.layout-block4 #tuning-paste-copy { --c: var(--st); font-size: inherit; }
-body.layout-block4 :is(#tuning-paste-cancel, #tuning-paste-add) { font-size: 1.25em; }
+body.layout-block4 :is(#tuning-paste-cancel, #tuning-paste-add) { font-size: 1.1em; }
 body.layout-block4 #tuning-paste-add { --c: var(--save); }
 body.layout-block4 #tuning-paste-cancel { --c: var(--cancel); }
 #tuning-paste-add:disabled { opacity: 0.35; }

@@ -75,18 +75,20 @@
     <button id="tuning-editor-cancel" type="button">Abbrechen</button>
     <button id="tuning-editor-save" type="button">Speichern</button>
   </div>
-  <!-- Z3.5: Stimmungen kopieren/einfügen. Links über der Harmonieklaviatur die Einfüge-Textbox mit Meldung, rechts an
-       der Stelle des Anpass-Felds die eigenen Stimmungen zum Kopieren und die Knöpfe. Texte setzt tuningpaste.js. -->
+  <!-- Z3.5, Z3.10: Stimmungen kopieren/einfügen. Links über der Harmonieklaviatur die Einfüge-Textbox, darunter die
+       Meldung mit Abbrechen und Hinzufügen; rechts an der Stelle des Anpass-Felds die eigenen Stimmungen zum Kopieren.
+       Texte setzt tuningpaste.js. -->
   <div id="tuning-paste" hidden>
     <textarea id="tuning-paste-text" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off"
-      aria-label="Stimmungen einfügen"></textarea>
+      placeholder="kopierte Stimmungen hier einfügen" aria-label="Stimmungen einfügen"></textarea>
     <p id="tuning-paste-message"></p>
-  </div>
-  <div id="tuning-paste-side" hidden>
-    <textarea id="tuning-paste-own" readonly rows="3" spellcheck="false" aria-label="Eigene Stimmungen"></textarea>
-    <button id="tuning-paste-copy" type="button">Stimmungen kopieren</button>
     <button id="tuning-paste-cancel" type="button">Abbrechen</button>
     <button id="tuning-paste-add" type="button">Hinzufügen</button>
+  </div>
+  <div id="tuning-paste-side" hidden>
+    <p id="tuning-paste-own-label">Aktuelle Stimmungen:</p>
+    <textarea id="tuning-paste-own" readonly rows="3" spellcheck="false" aria-labelledby="tuning-paste-own-label"></textarea>
+    <button id="tuning-paste-copy" type="button">Stimmungen kopieren</button>
   </div>
   <!-- Z3.4: Intervall-Liste für den gewählten Grad, überdeckt Harmonieklaviatur, Instrument, Stimmung und das
        Anpass-Feld; rechts ein ausgegrauter Streifen mit ✕, ✓ und dem Cent-Feld. Die Einträge setzt tuningeditor.js. -->
