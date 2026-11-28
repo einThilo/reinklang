@@ -234,6 +234,12 @@ button {
 }
 
 /* Piano keyboard interface rendering */
+/* Z27: schmale schwarze Linie über der ganzen Hauptklaviatur, als Trenner zu allem darüber. */
+#keyboard {
+  border-top: 2px solid #000;
+  box-sizing: border-box;
+}
+
 .keyboard {
   height: 100%;
   width: 100%;
@@ -694,8 +700,6 @@ body.layout-block4 #tuning.inactive .picker-label .val { color: #888; }
    Fundament hin, die umgedrehten oberen zum Dach hin; dazu ein Schatten unter der ganzen Harmonieklaviatur.
    „⇤“ und „1.“ in der Stimmungsfarbe, „⇤“ größer, „1.“ etwas weniger. */
 body.layout-block4 #harmony-keyboard .keyboard { filter: drop-shadow(0 3px 2px #000); }
-/* Z12.7: eine schmale Linie zwischen Harmonieklaviatur und Hauptklaviatur. */
-body.layout-block4 #harmony-keyboard { margin-bottom: 2px; }
 body.layout-block4 #harmony-keyboard .key:not(.active):not(.special) {
   background: linear-gradient(to bottom, #2a2d32, #5a5f67);
 }
