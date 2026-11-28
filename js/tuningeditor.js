@@ -1,12 +1,12 @@
-// Stimmung anpassen (Z3.4, Z3.9): Eine fest hinterlegte Stimmung wird als Kopie „Name (angepasst)“ angepasst, eine
-// eigene direkt. Ein Tipp auf ein Haus der Harmonieklaviatur wählt dessen Grad zum Grundton; Grad 0 ist nicht
+// Stimmung anpassen (Z3.4, Z3.9): Eine fest hinterlegte Stimmung wird als eigene Kopie gleichen Namens angepasst,
+// eine eigene direkt. Ein Tipp auf ein Haus der Harmonieklaviatur wählt dessen Grad zum Grundton; Grad 0 ist nicht
 // änderbar. Jede Änderung klingt sofort, behalten wird sie erst mit „Speichern“ unter dem Namen aus dem Feld;
 // „Abbrechen“ stellt Stimmung und eigene Stimmungen von vorher wieder her. Eigene Stimmungen gelten bis zum Neuladen. Die Intervall-Liste öffnet sich mit dem Tipp auf ein Haus; ein Eintrag gilt
 // sofort, ohne eigenen Klang, und die Liste bleibt offen. Sustain, Release und Hauptklaviatur bleiben nutzbar.
 
 import { state, setState, setStates, onStateChange } from "./state.js";
 import {
-  TUNINGS, CUSTOM_PREFIX, findTuning, customTuningKey, adjustedCopy, withDegreeValue, centsToValue, formatCents,
+  TUNINGS, CUSTOM_PREFIX, findTuning, customTuningKey, copyTuning, withDegreeValue, centsToValue, formatCents,
   isValidTuningName, saveCustomTuning, customTuningsText
 } from "./tuning.js";
 import { INTERVALS, nearestIntervalIndex } from "./intervals.js";
@@ -125,12 +125,13 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, tuningC
     }, selectText);
   }
 
-  // Beginnt das Anpassen. Eine fest hinterlegte Stimmung wird zuerst als Arbeitskopie „Name (angepasst)“ angelegt.
+  // Beginnt das Anpassen. Eine fest hinterlegte Stimmung wird zuerst als eigene Arbeitskopie gleichen Namens angelegt;
+  // eine eigene dieses Namens ist in `before` gesichert.
   function start() {
     before = { tuningMode: state.tuningMode, customTunings: state.customTunings };
     const changes = { useTuning: true, harmonyMode: "manual" };
     if (!state.tuningMode.startsWith(CUSTOM_PREFIX)) {
-      const copy = adjustedCopy(findTuning(state.tuningMode) ?? TUNINGS.thilo);
+      const copy = copyTuning(findTuning(state.tuningMode) ?? TUNINGS.thilo);
       const key = customTuningKey(copy.name);
       changes.customTunings = { ...state.customTunings, [key]: copy };
       changes.tuningMode = key;

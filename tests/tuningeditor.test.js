@@ -2,13 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { tuningListEntries, degreeOf, ADJUST_ENTRY } from "../js/tuningeditor.js";
-import { TUNINGS, adjustedCopy, customTuningKey } from "../js/tuning.js";
+import { TUNINGS, copyTuning, customTuningKey } from "../js/tuning.js";
 import { PASTE_ENTRY } from "../js/tuningpaste.js";
 
 test("Stimmungsliste: eigene oben, dann fest hinterlegte, zuletzt „Stimmung anpassen“ und „Stimmungen einfügen“", () => {
-  const own = adjustedCopy(TUNINGS.thilo);
+  const own = copyTuning(TUNINGS.thilo);
   const entries = tuningListEntries({ [customTuningKey(own.name)]: own });
-  assert.deepEqual(entries[0], { value: "own:Thilo (angepasst)", name: "Thilo (angepasst)" });
+  assert.deepEqual(entries[0], { value: "own:Thilo", name: "Thilo" });
   assert.deepEqual(entries.slice(1, -2).map((e) => e.value), Object.keys(TUNINGS));
   assert.deepEqual(entries.slice(-2).map((e) => e.value), [ADJUST_ENTRY, PASTE_ENTRY]);
   assert.equal(tuningListEntries({}).length, Object.keys(TUNINGS).length + 2);
@@ -77,7 +77,7 @@ import { saveCustomTuning, withDegreeValue } from "../js/tuning.js";
 
 test("editorText: eigene Stimmungen mit dem Entwurf unter dem Namen aus dem Feld oben", () => {
   const before = saveCustomTuning({}, TUNINGS.thilo, "A");
-  const draft = withDegreeValue(adjustedCopy(TUNINGS.thilo), 1, "16/15");
+  const draft = withDegreeValue(copyTuning(TUNINGS.thilo), 1, "16/15");
   assert.equal(editorText(before, draft, "B"), "B | 16/15 9/8 6/5 5/4 4/3 7/5 3/2 8/5 5/3 7/4 15/8 2/1\n"
     + "A | 17/16 9/8 6/5 5/4 4/3 7/5 3/2 8/5 5/3 7/4 15/8 2/1");
   assert.equal(editorText(before, draft, "A").split("\n").length, 1, "gleicher Name überschreibt");

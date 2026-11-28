@@ -217,10 +217,10 @@ test("Tuning aus: gleichstufig mit Oktave 2, auch wenn die Stimmung eine andere 
 });
 
 // Z3.4: eigene Stimmungen und Anpassen.
-import { findTuning, customTuningKey, adjustedCopy, withDegreeValue, centsToValue } from "../js/tuning.js";
+import { findTuning, customTuningKey, copyTuning, withDegreeValue, centsToValue } from "../js/tuning.js";
 
 test("findTuning findet fest hinterlegte und eigene Stimmungen", () => {
-  const own = adjustedCopy(TUNINGS.thilo);
+  const own = copyTuning(TUNINGS.thilo);
   const customTunings = { [customTuningKey(own.name)]: own };
   assert.equal(findTuning("thilo"), TUNINGS.thilo);
   assert.equal(findTuning(customTuningKey(own.name), customTunings), own);
@@ -233,9 +233,9 @@ test("eine eigene Stimmung heißt nie wie eine fest hinterlegte Stimmung im Schl
   assert.equal(findTuning(customTuningKey("thilo"), {}), undefined);
 });
 
-test("adjustedCopy: Name mit „(angepasst)“, gleiche Werte, eigene Listen", () => {
-  const copy = adjustedCopy(TUNINGS.thilo);
-  assert.equal(copy.name, "Thilo (angepasst)");
+test("copyTuning: gleicher Name, gleiche Werte, eigene Listen", () => {
+  const copy = copyTuning(TUNINGS.thilo);
+  assert.equal(copy.name, "Thilo");
   assert.deepEqual(copy.values, TUNINGS.thilo.values);
   assert.deepEqual(copy.ratios, TUNINGS.thilo.ratios);
   copy.values[0] = "1/1";
@@ -244,17 +244,8 @@ test("adjustedCopy: Name mit „(angepasst)“, gleiche Werte, eigene Listen", (
   assert.equal(TUNINGS.thilo.ratios[1], 17 / 16);
 });
 
-test("adjustedCopy: eine Kopie behält ihren Namen, lange Namen werden auf 40 Zeichen gekürzt", () => {
-  assert.equal(adjustedCopy(adjustedCopy(TUNINGS.thilo)).name, "Thilo (angepasst)");
-  const long = parseTuningLine(`${"x".repeat(40)} | ${TUNINGS.thilo.values.join(" ")}`);
-  const copy = adjustedCopy(long);
-  assert.equal(copy.name.length, 40);
-  assert.ok(copy.name.endsWith(" (angepasst)"));
-  assert.equal(parseTuningLine(formatTuningLine(copy)).name, copy.name);
-});
-
 test("withDegreeValue setzt Text und Verhältnis eines Grads, die alte Stimmung bleibt", () => {
-  const copy = adjustedCopy(TUNINGS.thilo);
+  const copy = copyTuning(TUNINGS.thilo);
   const changed = withDegreeValue(copy, 4, "81/64");
   assert.equal(changed.values[3], "81/64");
   assert.equal(changed.ratios[4], 81 / 64);
@@ -264,7 +255,7 @@ test("withDegreeValue setzt Text und Verhältnis eines Grads, die alte Stimmung 
 });
 
 test("withDegreeValue: Grad 0 und 12 sind nicht änderbar, unlesbare Werte werden abgelehnt", () => {
-  const copy = adjustedCopy(TUNINGS.thilo);
+  const copy = copyTuning(TUNINGS.thilo);
   assert.throws(() => withDegreeValue(copy, 0, "5/4"));
   assert.throws(() => withDegreeValue(copy, 12, "3/1"));
   assert.throws(() => withDegreeValue(copy, 4, "abc"));
@@ -279,7 +270,7 @@ test("centsToValue begrenzt auf 0–1200 und schreibt zwei Nachkommastellen", ()
 });
 
 test("eine eigene Stimmung klingt nach ihren Werten", () => {
-  const own = withDegreeValue(adjustedCopy(TUNINGS.thilo), 4, "81/64");
+  const own = withDegreeValue(copyTuning(TUNINGS.thilo), 4, "81/64");
   const key = customTuningKey(own.name);
   const state = { useTuning: true, a4Frequency: 440, rootMidi: 60, tuningMode: key, customTunings: { [key]: own } };
   assertClose(frequencyFromState(64, state), c4 * 81 / 64);
@@ -305,8 +296,8 @@ test("isValidTuningName: Regel aus Z3.1, Leerzeichen am Rand zählen nicht", () 
 });
 
 test("saveCustomTuning: neue Stimmung oben, gleicher Name überschreibt, Name getrimmt", () => {
-  const a = { ...adjustedCopy(TUNINGS.thilo), name: "A" };
-  const b = { ...adjustedCopy(TUNINGS.just7Tri), name: "B" };
+  const a = { ...copyTuning(TUNINGS.thilo), name: "A" };
+  const b = { ...copyTuning(TUNINGS.just7Tri), name: "B" };
   let own = saveCustomTuning({}, a, "A");
   own = saveCustomTuning(own, b, " B ");
   assert.deepEqual(Object.keys(own), ["own:B", "own:A"]);
@@ -371,16 +362,12 @@ test("addCustomTunings: oben in Textreihenfolge, gleicher eigener Name überschr
   assert.deepEqual(own["own:A"].values, TUNINGS.thilo.values, "die alte Liste bleibt unverändert");
 });
 
-test("addCustomTunings: Name einer fest hinterlegten wird „Name (angepasst)“, gekürzt auf 40 Zeichen", () => {
-  const own = saveCustomTuning({}, TUNINGS.equal, "Thilo (angepasst)");
+test("addCustomTunings: gleicher Name wie eine fest hinterlegte bleibt, die fest hinterlegte unverändert", () => {
   const { tunings } = checkTuningText(`Thilo | ${TUNINGS.just7Tri.values.join(" ")}\nthilo | ${TUNINGS.just7Tri.values.join(" ")}`);
-  const result = addCustomTunings(own, tunings);
-  assert.deepEqual(result.keys, ["own:Thilo (angepasst)", "own:thilo"]);
-  assert.deepEqual(Object.keys(result.customTunings), result.keys);
-  assert.deepEqual(result.customTunings["own:Thilo (angepasst)"].values, TUNINGS.just7Tri.values);
+  const result = addCustomTunings({}, tunings);
+  assert.deepEqual(result.keys, ["own:Thilo", "own:thilo"]);
+  assert.deepEqual(result.customTunings["own:Thilo"].values, TUNINGS.just7Tri.values);
   assert.equal(TUNINGS.thilo.values[0], "17/16", "die fest hinterlegte bleibt unverändert");
-  const long = { ...TUNINGS.thilo, name: "Just Harmonic Carlos" };
-  assert.ok(addCustomTunings({}, [long]).keys[0].length - "own:".length <= 40);
 });
 
 test("addCustomTunings: doppelter Name, die letzte Zeile gilt an ihrer Stelle", () => {

@@ -92,15 +92,9 @@ export function customTuningsText(customTunings) {
   return Object.values(customTunings).map(formatTuningLine).join("\n");
 }
 
-const ADJUSTED_SUFFIX = " (angepasst)";
-
-// Kopie einer Stimmung zum Anpassen, Name „Name (angepasst)“; der Name wird gekürzt, damit er höchstens 40 Zeichen
-// hat. Eine Kopie behält ihren Namen.
-export function adjustedCopy(tuning) {
-  const name = tuning.name.endsWith(ADJUSTED_SUFFIX)
-    ? tuning.name
-    : tuning.name.slice(0, 40 - ADJUSTED_SUFFIX.length).trim() + ADJUSTED_SUFFIX;
-  return { name, values: [...tuning.values], ratios: [...tuning.ratios] };
+// Kopie einer Stimmung mit gleichem Namen und eigenen Listen, etwa zum Anpassen.
+export function copyTuning(tuning) {
+  return { name: tuning.name, values: [...tuning.values], ratios: [...tuning.ratios] };
 }
 
 // Prüft einen eingefügten Text (Z3.5). Ergebnis: `{ ok, message, tunings }`. Leere Zeilen zählen nicht, die
@@ -120,16 +114,13 @@ export function checkTuningText(text) {
 }
 
 // Fügt Stimmungen in die eigenen ein (Z3.5) und gibt `{ customTunings, keys }` zurück, `keys` in der Reihenfolge
-// der Liste. Die eingefügten stehen oben, in ihrer Reihenfolge; eine eigene gleichen Namens wird überschrieben.
-// Heißt eine wie eine fest hinterlegte, kommt sie als „Name (angepasst)“ hinzu. Bei doppeltem Namen gilt die letzte,
-// an ihrer Stelle.
+// der Liste. Die eingefügten stehen oben, in ihrer Reihenfolge; eine eigene gleichen Namens wird überschrieben, eine
+// fest hinterlegte nie (eigene liegen getrennt). Bei doppeltem Namen gilt die letzte, an ihrer Stelle.
 export function addCustomTunings(customTunings, tunings) {
-  const builtInNames = new Set(Object.values(TUNINGS).map((tuning) => tuning.name));
   const added = new Map();
   for (const tuning of [...tunings].reverse()) {
-    const name = builtInNames.has(tuning.name) ? adjustedCopy(tuning).name : tuning.name;
-    const key = customTuningKey(name);
-    if (!added.has(key)) added.set(key, { name, values: [...tuning.values], ratios: [...tuning.ratios] });
+    const key = customTuningKey(tuning.name);
+    if (!added.has(key)) added.set(key, copyTuning(tuning));
   }
   const keys = [...added.keys()].reverse();
   const rest = Object.entries(customTunings).filter(([key]) => !added.has(key));
