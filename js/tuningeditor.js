@@ -16,12 +16,22 @@ import { PASTE_ENTRY, PASTE_LABEL } from "./tuningpaste.js";
 export const ADJUST_ENTRY = "adjust";
 export const ADJUST_LABEL = "✎ Stimmung anpassen";
 
+// Angezeigter Name einer Stimmung (Z3.5): eigene mit „~“ direkt davor, damit man sie von fest hinterlegten gleichen
+// Namens unterscheidet. Das „~“ gehört nicht zum Namen.
+export function tuningLabel(key, customTunings) {
+  const tuning = findTuning(key, customTunings);
+  if (!tuning) return "";
+  return key.startsWith(CUSTOM_PREFIX) ? `~${tuning.name}` : tuning.name;
+}
+
 // Einträge der Stimmungsliste in ihrer Reihenfolge: eigene Stimmungen oben, dann die fest hinterlegten, zuletzt
-// „Stimmung anpassen“ und „Stimmungen einfügen“ (Z3.5). Ein Eintrag: `{ value, name }`.
-export function tuningListEntries(customTunings) {
-  const own = Object.entries(customTunings).map(([value, tuning]) => ({ value, name: tuning.name }));
+// „Stimmung anpassen: Name“ mit der gewählten Stimmung `currentKey` und „Stimmungen kopieren/einfügen“ (Z3.5).
+// Ein Eintrag: `{ value, name }`.
+export function tuningListEntries(customTunings, currentKey) {
+  const own = Object.keys(customTunings).map((value) => ({ value, name: tuningLabel(value, customTunings) }));
   const builtIn = Object.entries(TUNINGS).map(([value, tuning]) => ({ value, name: tuning.name }));
-  return [...own, ...builtIn, { value: ADJUST_ENTRY, name: ADJUST_LABEL }, { value: PASTE_ENTRY, name: PASTE_LABEL }];
+  const adjust = { value: ADJUST_ENTRY, name: `${ADJUST_LABEL}: ${tuningLabel(currentKey, customTunings)}` };
+  return [...own, ...builtIn, adjust, { value: PASTE_ENTRY, name: PASTE_LABEL }];
 }
 
 // Text der Textbox beim Anpassen (Z3.9): die eigenen Stimmungen von vor dem Anpassen, dazu der Entwurf so, wie er mit

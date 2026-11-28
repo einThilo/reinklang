@@ -1,17 +1,30 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { tuningListEntries, degreeOf, ADJUST_ENTRY } from "../js/tuningeditor.js";
+import { tuningListEntries, tuningLabel, degreeOf, ADJUST_ENTRY } from "../js/tuningeditor.js";
 import { TUNINGS, copyTuning, customTuningKey } from "../js/tuning.js";
 import { PASTE_ENTRY } from "../js/tuningpaste.js";
 
-test("Stimmungsliste: eigene oben, dann fest hinterlegte, zuletzt „Stimmung anpassen“ und „Stimmungen einfügen“", () => {
+test("Stimmungsliste: eigene oben mit „~“, dann fest hinterlegte, zuletzt „Stimmung anpassen: Name“ und „Stimmungen kopieren/einfügen“", () => {
   const own = copyTuning(TUNINGS.thilo);
-  const entries = tuningListEntries({ [customTuningKey(own.name)]: own });
-  assert.deepEqual(entries[0], { value: "own:Thilo", name: "Thilo" });
+  const customTunings = { [customTuningKey(own.name)]: own };
+  const entries = tuningListEntries(customTunings, "just7Tri");
+  assert.deepEqual(entries[0], { value: "own:Thilo", name: "~Thilo" });
   assert.deepEqual(entries.slice(1, -2).map((e) => e.value), Object.keys(TUNINGS));
-  assert.deepEqual(entries.slice(-2).map((e) => e.value), [ADJUST_ENTRY, PASTE_ENTRY]);
-  assert.equal(tuningListEntries({}).length, Object.keys(TUNINGS).length + 2);
+  assert.equal(entries.find((e) => e.value === "thilo").name, "Thilo");
+  assert.deepEqual(entries.slice(-2), [
+    { value: ADJUST_ENTRY, name: "✎ Stimmung anpassen: Just 7 Tri" },
+    { value: PASTE_ENTRY, name: "📋 Stimmungen kopieren/einfügen" }
+  ]);
+  assert.equal(tuningListEntries(customTunings, "own:Thilo").at(-2).name, "✎ Stimmung anpassen: ~Thilo");
+  assert.equal(tuningListEntries({}, "thilo").length, Object.keys(TUNINGS).length + 2);
+});
+
+test("tuningLabel: eigene mit „~“ direkt davor, fest hinterlegte ohne, unbekannte leer", () => {
+  const own = { "own:Thilo": copyTuning(TUNINGS.thilo) };
+  assert.equal(tuningLabel("own:Thilo", own), "~Thilo");
+  assert.equal(tuningLabel("thilo", own), "Thilo");
+  assert.equal(tuningLabel("own:X", own), "");
 });
 
 test("„Stimmung anpassen“ und „Stimmungen einfügen“ haben keinen Schlüssel einer Stimmung", () => {

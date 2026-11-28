@@ -1,7 +1,7 @@
 import { Keyboard, clamp, touchesInside } from "./keyboard.js";
 import { HarmonyKeyboard, middleHouseChange } from "./harmony.js";
 import { INSTRUMENTS } from "./instruments.js";
-import { findTuning, frequencyFromState, centsFromEqual, deviationPosition, formatCents } from "./tuning.js";
+import { frequencyFromState, centsFromEqual, deviationPosition, formatCents } from "./tuning.js";
 import { AudioEngine } from "./audio.js";
 import { SynthController, connectAutoRoot } from "./player.js";
 import { state, setState, setStates, onStateChange, LIMITS } from "./state.js";
@@ -14,7 +14,7 @@ import { undoZoom } from "./zoom.js";
 import { keepLandscape, lockLandscape } from "./orientation.js";
 import { VERSION } from "./version.js";
 import { markSelected } from "./selectlist.js";
-import { setupTuningEditor, tuningListEntries, ADJUST_ENTRY } from "./tuningeditor.js";
+import { setupTuningEditor, tuningListEntries, tuningLabel, ADJUST_ENTRY } from "./tuningeditor.js";
 import { setupTuningPaste, PASTE_ENTRY } from "./tuningpaste.js";
 
 // Schalter für Prototypen (?name=wert), siehe options.js.
@@ -281,15 +281,15 @@ function setupInstrument(audioEngine) {
   showName();
 }
 
-// Auswahlliste für die Stimmung: eigene Stimmungen oben, am Ende „Stimmung anpassen“ (Z3.4) und „Stimmungen
-// einfügen“ (Z3.5).
+// Auswahlliste für die Stimmung: eigene Stimmungen oben, mit „~“ (Z3.5), am Ende „Stimmung anpassen: Name“ (Z3.4)
+// und „Stimmungen kopieren/einfügen“ (Z3.5).
 function setupTuning(tuningEditor, tuningPaste) {
   const tuningSelect = document.getElementById("tuning-select");
   let tuningNames = {};
 
   function buildOptions() {
     tuningSelect.replaceChildren();
-    const entries = tuningListEntries(state.customTunings);
+    const entries = tuningListEntries(state.customTunings, state.tuningMode);
     for (const { value, name } of entries) {
       const option = document.createElement("option");
       option.value = value;
@@ -305,7 +305,7 @@ function setupTuning(tuningEditor, tuningPaste) {
   function updateTuningControls() {
     tuningSelect.value = state.tuningMode;
     markSelected(tuningSelect, state.tuningMode, tuningNames);
-    nameLabel.textContent = findTuning(state.tuningMode, state.customTunings)?.name ?? "";
+    nameLabel.textContent = tuningLabel(state.tuningMode, state.customTunings);
     tuningGroup.classList.toggle("inactive", !state.useTuning);
   }
 
@@ -321,11 +321,12 @@ function setupTuning(tuningEditor, tuningPaste) {
     }
   });
 
-  onStateChange(["customTunings"], () => {
+  // Der Eintrag „Stimmung anpassen: Name“ nennt die gewählte Stimmung, daher neu bei jeder Wahl.
+  onStateChange(["customTunings", "tuningMode"], () => {
     buildOptions();
     updateTuningControls();
   });
-  onStateChange(["tuningMode", "useTuning"], updateTuningControls);
+  onStateChange(["useTuning"], updateTuningControls);
   buildOptions();
   updateTuningControls();
 }

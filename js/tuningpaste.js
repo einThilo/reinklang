@@ -6,9 +6,9 @@
 import { state, setStates } from "./state.js";
 import { checkTuningText, addCustomTunings } from "./tuning.js";
 
-// Wert des Eintrags „Stimmungen einfügen“ in der Stimmungsliste; kein Schlüssel einer Stimmung.
+// Wert des Eintrags „Stimmungen kopieren/einfügen“ in der Stimmungsliste; kein Schlüssel einer Stimmung.
 export const PASTE_ENTRY = "paste";
-export const PASTE_LABEL = "📋 Stimmungen einfügen";
+export const PASTE_LABEL = "📋 Stimmungen kopieren/einfügen";
 
 // `panel` ist das Einfüge-Feld, `tuningControl` der Button „Stimmung“, der ausgegraut ist, solange es offen ist.
 export function setupTuningPaste({ panel, tuningControl }) {
