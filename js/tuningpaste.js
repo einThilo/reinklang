@@ -1,20 +1,44 @@
-// Stimmungen einfügen (Z3.5): Ein Einfüge-Feld an der Stelle des Anpass-Felds nimmt Text im Format von „Stimmungen
-// kopieren“ an. Die Meldungszeile zeigt laufend, was erkannt wurde, oder die erste fehlerhafte Zeile. „Hinzufügen“
-// setzt die Stimmungen oben in die eigenen; bei genau einer wird sie gewählt. Das Tuning bleibt, wie es ist.
-// Die Rechnung liegt in `tuning.js`.
+// Stimmungen kopieren/einfügen (Z3.5): Links über der Harmonieklaviatur nimmt eine Textbox Text im Format von
+// „Stimmungen kopieren“ an, die Meldung darunter zeigt laufend, was erkannt wurde, oder die erste fehlerhafte Zeile.
+// Rechts stehen die eigenen Stimmungen zum Kopieren. „Hinzufügen“ setzt die eingefügten oben in die eigenen; bei
+// genau einer wird sie gewählt. Das Tuning bleibt, wie es ist. Die Rechnung liegt in `tuning.js`.
 
 import { state, setStates } from "./state.js";
-import { checkTuningText, addCustomTunings } from "./tuning.js";
+import { checkTuningText, addCustomTunings, customTuningsText } from "./tuning.js";
+
+// Knopf „Stimmungen kopieren“ (Z3.9, Z3.5): legt den Text der Textbox in die Zwischenablage und zeigt kurz
+// „Kopiert ✓“; geht das nicht, wird der Text markiert.
+export function setupCopyButton(button, textBox) {
+  const label = button.textContent;
+  let timer = null;
+  const selectText = () => {
+    textBox.focus();
+    textBox.select();
+  };
+  button.addEventListener("click", () => {
+    if (!navigator.clipboard?.writeText) {
+      selectText();
+      return;
+    }
+    navigator.clipboard.writeText(textBox.value).then(() => {
+      button.textContent = "Kopiert ✓";
+      clearTimeout(timer);
+      timer = setTimeout(() => { button.textContent = label; }, 1500);
+    }, selectText);
+  });
+}
 
 // Wert des Eintrags „Stimmungen kopieren/einfügen“ in der Stimmungsliste; kein Schlüssel einer Stimmung.
 export const PASTE_ENTRY = "paste";
 export const PASTE_LABEL = "📋 Stimmungen kopieren/einfügen";
 
-// `panel` ist das Einfüge-Feld, `tuningControl` der Button „Stimmung“, der ausgegraut ist, solange es offen ist.
-export function setupTuningPaste({ panel, tuningControl }) {
+// `panel` ist die Einfüge-Textbox mit Meldung, `side` der Teil rechts, `tuningControl` der Button „Stimmung“, der
+// ausgegraut ist, solange das Feld offen ist.
+export function setupTuningPaste({ panel, side, tuningControl }) {
   const textBox = panel.querySelector("#tuning-paste-text");
   const message = panel.querySelector("#tuning-paste-message");
-  const addButton = panel.querySelector("#tuning-paste-add");
+  const ownText = side.querySelector("#tuning-paste-own");
+  const addButton = side.querySelector("#tuning-paste-add");
   let result = checkTuningText("");
 
   function check() {
@@ -26,10 +50,12 @@ export function setupTuningPaste({ panel, tuningControl }) {
 
   function show(open) {
     panel.hidden = !open;
+    side.hidden = !open;
     tuningControl.classList.toggle("locked", open);
   }
 
   function open() {
+    ownText.value = customTuningsText(state.customTunings);
     textBox.value = "";
     check();
     show(true);
@@ -50,7 +76,8 @@ export function setupTuningPaste({ panel, tuningControl }) {
 
   textBox.addEventListener("input", check);
   addButton.addEventListener("click", add);
-  panel.querySelector("#tuning-paste-cancel").addEventListener("click", close);
+  side.querySelector("#tuning-paste-cancel").addEventListener("click", close);
+  setupCopyButton(side.querySelector("#tuning-paste-copy"), ownText);
   // Ein Tipp außerhalb nimmt den Cursor heraus, damit die Bildschirmtastatur beim Spielen zugeht.
   document.addEventListener("pointerdown", event => {
     if (document.activeElement === textBox && event.target !== textBox) textBox.blur();

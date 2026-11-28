@@ -10,7 +10,7 @@ import {
   isValidTuningName, saveCustomTuning, customTuningsText
 } from "./tuning.js";
 import { INTERVALS, nearestIntervalIndex } from "./intervals.js";
-import { PASTE_ENTRY, PASTE_LABEL } from "./tuningpaste.js";
+import { PASTE_ENTRY, PASTE_LABEL, setupCopyButton } from "./tuningpaste.js";
 
 // Wert des Eintrags „Stimmung anpassen“ in der Stimmungsliste; kein Schlüssel einer Stimmung.
 export const ADJUST_ENTRY = "adjust";
@@ -116,25 +116,6 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, tuningC
     textBox.value = editorText(before.customTunings, currentTuning(), nameInput.value);
   }
 
-  // „Stimmungen kopieren“: in die Zwischenablage, kurz „Kopiert ✓“; geht das nicht, wird der Text markiert.
-  const copyLabel = copyButton.textContent;
-  let copyTimer = null;
-  function copyText() {
-    const selectText = () => {
-      textBox.focus();
-      textBox.select();
-    };
-    if (!navigator.clipboard?.writeText) {
-      selectText();
-      return;
-    }
-    navigator.clipboard.writeText(textBox.value).then(() => {
-      copyButton.textContent = "Kopiert ✓";
-      clearTimeout(copyTimer);
-      copyTimer = setTimeout(() => { copyButton.textContent = copyLabel; }, 1500);
-    }, selectText);
-  }
-
   // Beginnt das Anpassen. Eine fest hinterlegte Stimmung wird zuerst als eigene Arbeitskopie gleichen Namens angelegt;
   // eine eigene dieses Namens ist in `before` gesichert.
   function start() {
@@ -188,7 +169,7 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, tuningC
 
   panel.querySelector("#tuning-editor-cancel").addEventListener("click", cancel);
   saveButton.addEventListener("click", save);
-  copyButton.addEventListener("click", copyText);
+  setupCopyButton(copyButton, textBox);
   nameInput.addEventListener("input", checkName);
   nameInput.addEventListener("keydown", event => {
     if (event.key === "Enter") nameInput.blur();

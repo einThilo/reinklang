@@ -88,6 +88,7 @@ function init() {
   setupInstrument(audioEngine);
   const tuningPaste = setupTuningPaste({
     panel: document.getElementById("tuning-paste"),
+    side: document.getElementById("tuning-paste-side"),
     tuningControl: document.getElementById("tuning")
   });
   setupTuning(tuningEditor, tuningPaste);
