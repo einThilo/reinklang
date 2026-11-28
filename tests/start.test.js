@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { unionRect, freeRegion, textPosition, turnPage, TOPICS, TUTORIAL_VARIANTS } from "../js/start.js";
+import { unionRect, freeRegion, textPosition, turnPage, clampDrag, TOPICS, TUTORIAL_VARIANTS } from "../js/start.js";
 import { SWITCHES } from "../js/options.js";
 
 const rect = (left, top, right, bottom) => ({ left, top, right, bottom });
@@ -41,6 +41,14 @@ test("turnPage bleibt zwischen erster und letzter Seite", () => {
   assert.equal(turnPage(0, -1, 6), 0);
   assert.equal(turnPage(2, 1, 6), 3);
   assert.equal(turnPage(5, 1, 6), 5);
+});
+
+test("clampDrag: an erster und letzter Seite nicht weiter schiebbar", () => {
+  assert.equal(clampDrag(50, 0, 6), 0);
+  assert.equal(clampDrag(-50, 0, 6), -50);
+  assert.equal(clampDrag(-50, 5, 6), 0);
+  assert.equal(clampDrag(50, 5, 6), 50);
+  assert.equal(clampDrag(50, 2, 6), 50);
 });
 
 test("Themen haben Ziel, Überschrift und Text; Schalter passt zu den Varianten", () => {

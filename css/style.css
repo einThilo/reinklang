@@ -520,21 +520,6 @@ body:not(.ready) #app {
   border-radius: 8px;
 }
 
-#start-overlay #tutorial .tut-frame.faint {
-  opacity: 0.5;
-}
-
-/* a: Text im Rahmen, die Schrift setzt start.js so klein, dass er passt. */
-#start-overlay #tutorial .tut-text.fit {
-  box-sizing: border-box;
-  width: 100%;
-  height: 100%;
-  padding: 3px 5px;
-  overflow: hidden;
-  background: rgba(0, 0, 0, 0.45);
-  border-radius: 6px;
-}
-
 /* b: Ziffernkreise und Legende, einspaltig und senkrecht scrollbar; unten ein Verlauf, solange etwas folgt. */
 #start-overlay #tutorial .tut-num {
   position: absolute;
@@ -615,14 +600,19 @@ body:not(.ready) #app {
   opacity: 0.15;
 }
 
-/* c1, c5: groß und halb durchsichtig am Rand, volle Höhe. */
+/* c5: groß am Rand, volle Höhe, dunkel und halb durchsichtig, mit türkisem Rand zur Mitte hin. */
 #start-overlay #tutorial .tut-arrow.strips {
   top: 0;
   bottom: 0;
   width: 10vw;
-  background: rgba(255, 255, 255, 0.08);
-  font-size: 64px;
+  background: rgba(8, 48, 48, 0.6);
+  color: #fff;
+  font-size: 72px;
+  text-shadow: 0 0 8px #000;
 }
+
+#start-overlay #tutorial .tut-arrow.strips.prev { border-right: 2px solid rgba(31, 181, 181, 0.7); }
+#start-overlay #tutorial .tut-arrow.strips.next { border-left: 2px solid rgba(31, 181, 181, 0.7); }
 
 #start-overlay #tutorial .tut-arrow.strips.prev { left: 0; }
 #start-overlay #tutorial .tut-arrow.strips.next { right: 0; }
@@ -641,21 +631,22 @@ body:not(.ready) #app {
 #start-overlay #tutorial .tut-arrow.round.prev { left: 12px; }
 #start-overlay #tutorial .tut-arrow.round.next { right: 12px; }
 
-/* c3: klein in den unteren Ecken, die Seitenzahl dazwischen. */
+/* c3: in den unteren Ecken, leicht durchsichtig, die Seitenzahl dazwischen. */
 #start-overlay #tutorial .tut-arrow.corners {
   bottom: 8px;
-  width: 48px;
-  height: 36px;
-  border-radius: 8px;
-  background: #1fb5b5;
-  color: #000;
-  font-size: 24px;
+  width: 80px;
+  height: 52px;
+  border-radius: 10px;
+  background: rgba(31, 181, 181, 0.55);
+  border: 2px solid #1fb5b5;
+  color: #fff;
+  font-size: 36px;
 }
 
 #start-overlay #tutorial .tut-arrow.corners.prev { left: 12px; }
 #start-overlay #tutorial .tut-arrow.corners.next { right: 12px; }
 
-/* c4, c5: die Seiten liegen nebeneinander, die Reihe wird geschoben. */
+/* c5: die Seiten liegen nebeneinander, die Reihe wird geschoben. */
 #start-overlay #tutorial .tut-track {
   position: absolute;
   inset: 0;
@@ -672,36 +663,6 @@ body:not(.ready) #app {
   flex: 0 0 100vw;
   height: 100%;
   overflow: hidden;
-}
-
-/* g: kleines „?“ je Bereich, die Erklärung immer mittig und groß. */
-#start-overlay #tutorial .tut-ask {
-  position: absolute;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: 1px solid #1fb5b5;
-  border-radius: 50%;
-  background: #1fb5b5;
-  color: #000;
-  font: bold 15px/1 sans-serif;
-}
-
-#start-overlay #tutorial .tut-text.center {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  box-sizing: border-box;
-  width: 60vw;
-  max-height: 80vh;
-  overflow: hidden;
-  padding: 14px 18px;
-  border-radius: 10px;
-  background: rgba(20, 30, 36, 0.96);
-  border: 1px solid #1fb5b5;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.7);
-  font-size: 18px;
 }
 
 /* Versionsnummer (Z20) klein unten links auf der Startfläche. */

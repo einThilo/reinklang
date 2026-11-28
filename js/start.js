@@ -1,8 +1,8 @@
 // Startfläche „Tippen zum Starten“ (S2.2) mit Logo, Name und Tutorial (Z21). Der Browser lässt den Klang erst
 // nach einer Nutzeraktion zu, und bei Berührung zählt erst das Loslassen; der erste Tipp gilt deshalb der Fläche.
 // Das Tutorial öffnet „?“ oben rechts; schließen kann es nur „✕“, ein Tipp sonst lässt den Kreis aufleuchten.
-// Varianten (Prototyp, ?tutorial=…): a Text im Rahmen, b Nummern mit Legende, c1–c3 Blättern mit Scheinwerfer,
-// c4/c5 Reihe von Seiten zum Wischen, g Antippen erklärt. Beschreibung: docs/aufgaben/Z21.md.
+// Varianten (Prototyp, ?tutorial=…): b Nummern mit Legende, c2/c3 Blättern mit Scheinwerfer, c5 Reihe von Seiten
+// zum Wischen mit Pfeilen. Beschreibung: docs/aufgaben/Z21.md.
 
 // Die Bereiche in der Reihenfolge des Tutorials. `targets` sind Selektoren der App; mehrere ergeben einen
 // gemeinsamen Rahmen.
@@ -10,30 +10,34 @@ export const TOPICS = [
   {
     targets: ["#keyboard"],
     title: "Spielen",
-    text: "Einfach Klavier spielen.",
+    text: "Hier kannst du einfach Klavier spielen.",
   },
   {
     targets: ["#keyboard-tools"],
     title: "Klaviatur",
-    text: "Verschieben: < > um einen Halbton, << >> um eine Oktave. Tastenanzahl ändern mit − und +.",
+    text: "Verschiebe die Klaviatur mit < > um einen Halbton und mit << >> um eine Oktave. Mit − und + änderst " +
+      "du die Tastenanzahl.",
   },
   {
     targets: ["#harmony-keyboard"],
     title: "Grundton-Tasten",
-    text: "Grundton tippen: Die Klaviatur wird relativ zum Grundton umgestimmt, abhängig von der gewählten " +
-      "Stimmung. Wechseln geht jederzeit beim Spielen. Automatische Grundton-Wahl mit ⇤: der tiefste gespielte " +
-      "Ton; mit 1.: der erste Ton nach einer Pause.",
+    text: "Tippst du auf eine Grundton-Taste, wird die Klaviatur relativ zu diesem Grundton umgestimmt, abhängig " +
+      "von der gewählten Stimmung. Du kannst ihn jederzeit beim Spielen wechseln. Automatische Grundton-Wahl " +
+      "mit ⇤: der tiefste gerade gespielte Ton; mit 1.: der erste Ton nach einer Pause.",
   },
   {
     targets: ["#btn-sustain", "#btn-release"],
     title: "Sustain und Release",
-    text: "Sustain gedrückt halten wirkt wie das Pedal am Klavier. Kurz tippen schaltet Sustain ein: Gespielte " +
-      "Töne klingen weiter, bis Release sie beendet. Liegen beim Tippen Tasten, bleiben genau diese liegen.",
+    text: "Tippst du kurz auf Sustain, kannst du einzelne Töne dauerhaft halten: Halte dabei die Tasten gedrückt, " +
+      "die weiterklingen sollen. Ohne gedrückte Tasten schaltet der Tipp Sustain fest ein, dann werden alle " +
+      "folgenden Töne gehalten, bis du noch einmal tippst. Release beendet gehaltene Töne. Hältst du Sustain " +
+      "gedrückt und spielst dabei, wirkt es wie das Pedal am Klavier.",
   },
   {
     targets: ["#tuning"],
     title: "Stimmung",
-    text: "Wie die Töne relativ zum Grundton ausgerichtet werden. Stimmungen sind am Ende der Liste anpassbar.",
+    text: "Legt fest, wie die Töne relativ zum Grundton ausgerichtet werden. Am Ende der Liste können die " +
+      "Stimmungen angepasst werden.",
   },
   {
     targets: ["#pitch", "#transpose"],
@@ -42,21 +46,23 @@ export const TOPICS = [
   },
 ];
 
-export const TUTORIAL_VARIANTS = ["a", "b", "c1", "c2", "c3", "c4", "c5", "g"];
+export const TUTORIAL_VARIANTS = ["b", "c2", "c3", "c5"];
 
 // Einstellungen der Blätter-Varianten: Schriftgröße, Lage des Texts („beside“ neben dem Bereich, „center“ mittig
-// im größten freien Teil), Art der Pfeile („strips“ groß am Rand, „round“ rund mittig, „corners“ klein unten,
-// „none“), Seitenzahl unter dem Text („text“) oder unten mittig („bottom“), Reihe zum Wischen.
+// im größten freien Teil), Art der Pfeile („strips“ groß am Rand, „round“ rund mittig, „corners“ unten in den
+// Ecken), Seitenzahl unter dem Text („text“) oder unten mittig („bottom“), Reihe zum Wischen.
 const PAGED = {
-  c1: { font: 16, place: "beside", arrows: "strips", count: "bottom", row: false },
-  c2: { font: 22, place: "center", arrows: "round", count: "text", row: false },
+  c2: { font: 16, place: "center", arrows: "round", count: "text", row: false },
   c3: { font: 14, place: "beside", arrows: "corners", count: "bottom", row: false },
-  c4: { font: 16, place: "beside", arrows: "none", count: "bottom", row: true },
   c5: { font: 16, place: "beside", arrows: "strips", count: "bottom", row: true },
 };
 
 const STRIP_SHARE = 0.1; // Breite der großen Pfeile am Rand
+const ROUND_PX = 64; // Durchmesser der runden Pfeile (c2), 12 px vom Rand
+const CORNER_PX = 64; // Höhe des Streifens unten für Ecken-Pfeile (c3) und Seitenzahl
+const MIN_FONT = 11; // so weit schrumpft der Text, wenn er sonst nicht in den freien Teil passt
 const SWIPE_PX = 40; // ab dieser Strecke ist eine Bewegung Wischen, kein Tipp
+const NUDGE_PX = 60; // c5: so weit rutscht die Reihe beim Öffnen nach links und federt zurück
 const GAP = 12;
 
 // Kleinstes Rechteck um alle Rechtecke ({left, top, right, bottom}); null bei keinem.
@@ -114,6 +120,13 @@ export function turnPage(index, delta, count) {
   return Math.max(0, Math.min(count - 1, index + delta));
 }
 
+// Verschiebung der Reihe beim Wischen (c5): an der ersten Seite nicht nach rechts, an der letzten nicht nach links.
+export function clampDrag(offset, index, count) {
+  if (index <= 0 && offset > 0) return 0;
+  if (index >= count - 1 && offset < 0) return 0;
+  return offset;
+}
+
 function element(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -160,14 +173,6 @@ function topicText(topic, tag = "span") {
   return node;
 }
 
-// a: Schrift verkleinern, bis der Text in seinen Rahmen passt (höchstens 15 px, mindestens 6 px).
-function shrinkToFit(node) {
-  for (let size = 15; size >= 6; size -= 0.5) {
-    node.style.fontSize = size + "px";
-    if (node.scrollHeight <= node.clientHeight && node.scrollWidth <= node.clientWidth) return;
-  }
-}
-
 function arrowButton(action, symbol, className, disabled) {
   const button = element("button", className, symbol);
   button.type = "button";
@@ -177,7 +182,7 @@ function arrowButton(action, symbol, className, disabled) {
 }
 
 export function setupStartOverlay(audioEngine, { version, variant }) {
-  const tutorialVariant = TUTORIAL_VARIANTS.includes(variant) ? variant : "a";
+  const tutorialVariant = TUTORIAL_VARIANTS.includes(variant) ? variant : "b";
   const paged = PAGED[tutorialVariant] ?? null;
 
   const overlay = element("div");
@@ -203,20 +208,22 @@ export function setupStartOverlay(audioEngine, { version, variant }) {
   let open = false;
   let page = 0;
   let pageCount = TOPICS.length;
-  let shownTopic = null;
-  let track = null; // c4/c5: die Reihe der Seiten
-  let swipe = null; // c4/c5: {id, x} beim Wischen
+  let track = null; // c5: die Reihe der Seiten
+  let swipe = null; // c5: {id, x} beim Wischen
+  let nudgeTimer = null;
 
   function view() {
     return { width: window.innerWidth, height: window.innerHeight };
   }
 
-  // Wo bei den Blätter-Varianten Text stehen darf: ohne die Pfeile am Rand und ohne den Kreis oben rechts.
+  // Wo bei den Blätter-Varianten Text stehen darf: ohne die Pfeile, die Seitenzahl unten und den Kreis oben
+  // rechts.
   function usableRect() {
     const { width, height } = view();
-    const strip = paged.arrows === "strips" ? Math.round(width * STRIP_SHARE) : GAP;
-    const bottom = paged.count === "bottom" || paged.arrows === "corners" ? height - 52 : height - GAP;
-    return { left: strip, top: GAP, right: width - Math.max(strip, 62), bottom };
+    const side = paged.arrows === "strips" ? Math.round(width * STRIP_SHARE)
+      : paged.arrows === "round" ? 12 + ROUND_PX + GAP : GAP;
+    const bottom = paged.count === "bottom" || paged.arrows === "corners" ? height - CORNER_PX : height - GAP;
+    return { left: side, top: GAP, right: width - Math.max(side, 62), bottom };
   }
 
   // Scheinwerfer und Text einer Seite in `parent`.
@@ -228,18 +235,23 @@ export function setupStartOverlay(audioEngine, { version, variant }) {
     const { side, rect: region } = freeRegion(spot, usableRect());
     const text = topicText(topic, "p");
     text.classList.add("free");
-    text.style.fontSize = paged.font + "px";
-    const width = Math.max(120, Math.min(paged.font * 26, region.right - region.left - 2 * GAP));
-    text.style.width = width + "px";
     if (withCount) text.appendChild(element("div", "tut-count", `${page + 1}/${pageCount}`));
     parent.appendChild(text);
+    // Schrift verkleinern, bis der Text in den freien Teil passt, damit er weder Rahmen noch Knöpfe überdeckt.
+    const room = region.bottom - region.top - 2 * GAP;
+    let width = 0;
+    for (let font = paged.font; font >= MIN_FONT; font -= 0.5) {
+      width = Math.max(120, Math.min(font * 26, region.right - region.left - 2 * GAP));
+      text.style.fontSize = font + "px";
+      text.style.width = width + "px";
+      if (text.offsetHeight <= room) break;
+    }
     const placed = textPosition(side, region, spot, { width, height: text.offsetHeight }, paged.place);
     text.style.left = placed.left + "px";
     text.style.top = placed.top + "px";
   }
 
   function addArrows() {
-    if (paged.arrows === "none") return;
     const kind = `tut-arrow ${paged.arrows}`;
     layer.append(arrowButton("prev", "‹", kind + " prev", page === 0),
       arrowButton("next", "›", kind + " next", page === pageCount - 1));
@@ -265,15 +277,7 @@ export function setupStartOverlay(audioEngine, { version, variant }) {
     pageCount = topics.length;
     page = turnPage(page, 0, pageCount);
 
-    if (tutorialVariant === "a") {
-      for (const topic of topics) {
-        const frame = addFrame(layer, topic.rect);
-        const text = topicText(topic);
-        text.classList.add("fit");
-        frame.appendChild(text);
-        shrinkToFit(text);
-      }
-    } else if (tutorialVariant === "b") {
+    if (tutorialVariant === "b") {
       topics.forEach((topic, i) => {
         addFrame(layer, topic.rect);
         const number = element("div", "tut-num", String(i + 1));
@@ -313,33 +317,30 @@ export function setupStartOverlay(audioEngine, { version, variant }) {
       layer.appendChild(element("div", "tut-count bottom"));
       addArrows();
       updateRow();
-    } else if (tutorialVariant === "g") {
-      topics.forEach((topic, i) => {
-        addFrame(layer, topic.rect, "tut-frame faint");
-        const ask = element("button", "tut-ask", "?");
-        ask.type = "button";
-        ask.dataset.action = "topic";
-        ask.dataset.topic = String(i);
-        ask.style.left = topic.rect.left + 4 + "px";
-        ask.style.top = topic.rect.top + 4 + "px";
-        layer.appendChild(ask);
-      });
-      if (shownTopic !== null && topics[shownTopic]) {
-        const text = topicText(topics[shownTopic], "p");
-        text.classList.add("center");
-        layer.appendChild(text);
-      }
     }
   }
 
   function setOpen(value) {
     open = value;
     page = 0;
-    shownTopic = null;
     overlay.classList.toggle("tutorial-open", open);
     help.textContent = open ? "✕" : "?";
-    if (open) render();
-    else layer.replaceChildren();
+    clearTimeout(nudgeTimer);
+    if (open) {
+      render();
+      if (track) nudge();
+    } else layer.replaceChildren();
+  }
+
+  // c5: Die Reihe rutscht kurz nach links und federt zurück, damit man sieht, dass man wischen kann.
+  function nudge() {
+    nudgeTimer = setTimeout(() => {
+      if (!track || swipe) return;
+      moveTrack(-NUDGE_PX);
+      nudgeTimer = setTimeout(() => {
+        if (track && !swipe) moveTrack();
+      }, 350);
+    }, 400);
   }
 
   function flashHelp() {
@@ -357,12 +358,13 @@ export function setupStartOverlay(audioEngine, { version, variant }) {
   overlay.addEventListener("pointerdown", event => {
     event.preventDefault();
     if (open && track && !swipe) {
+      clearTimeout(nudgeTimer);
       swipe = { id: event.pointerId, x: event.clientX };
       track.classList.add("dragging");
     }
   });
   overlay.addEventListener("pointermove", event => {
-    if (swipe && event.pointerId === swipe.id) moveTrack(event.clientX - swipe.x);
+    if (swipe && event.pointerId === swipe.id) moveTrack(clampDrag(event.clientX - swipe.x, page, pageCount));
   });
   overlay.addEventListener("pointercancel", event => {
     if (!swipe || event.pointerId !== swipe.id) return;
@@ -379,6 +381,7 @@ export function setupStartOverlay(audioEngine, { version, variant }) {
       track.classList.remove("dragging");
       if (Math.abs(dx) > SWIPE_PX) {
         turn(dx < 0 ? 1 : -1);
+        if (clampDrag(dx, page, pageCount) === 0) moveTrack();
         return;
       }
       moveTrack();
@@ -396,15 +399,7 @@ export function setupStartOverlay(audioEngine, { version, variant }) {
     }
     if (action === "help") setOpen(false);
     else if (action === "prev" || action === "next") turn(action === "prev" ? -1 : 1);
-    else if (action === "topic") {
-      const topic = Number(event.target.closest("[data-topic]").dataset.topic);
-      shownTopic = shownTopic === topic ? null : topic;
-      render();
-    } else if (shownTopic !== null) {
-      // g: Jeder Tipp schließt die offene Erklärung.
-      shownTopic = null;
-      render();
-    } else flashHelp();
+    else flashHelp();
   });
 
   function onResize() {
