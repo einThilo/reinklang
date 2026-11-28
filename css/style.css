@@ -758,8 +758,8 @@ body.layout-block4 :is(button, .picker-label)::after { border-radius: inherit; }
 body.layout-block4 .sound-control-group { background: transparent; }
 /* Fugen: Innerhalb eines Blocks liegt der zweite Knopf 1 px über dem Rand des ersten, die Linie ist 1 px. Nach außen
    hat jeder Block den Abstand --fuge, zwischen zwei Blöcken überall gleich. Die Größe wird ausgerechnet (Zelle minus
-   Abstand), damit jeder Knopf seine Zelle füllt; Abstände je Seite in --mt, --mr, --mb, --ml. Die erste Regel nennt nur
-   Klassen und ids, kein Element (wie „#pitch button“), sonst wiegt sie schwerer als die Abweichungen darunter. */
+   Abstand), damit jeder Knopf seine Zelle füllt; Abstände je Seite in --mt, --mr, --mb, --ml. Die Abweichungen stehen
+   unter #app, sonst wiegt die erste Regel (mit „#keyboard-tools button“) schwerer und sie greifen nicht. */
 body.layout-block4 { --fuge: max(1px, 0.25vmin); }
 body.layout-block4 :is(#keyboard-tools button, .tone-btn, .transpose-label, #btn-pitch-up, #btn-pitch-down, #tone-input,
   #fullscreen-toggle, .sustain-release-half, #tuning, #instrument) {
@@ -768,11 +768,11 @@ body.layout-block4 :is(#keyboard-tools button, .tone-btn, .transpose-label, #btn
   width: calc(100% - var(--ml) - var(--mr));
   height: calc(100% - var(--mt) - var(--mb));
 }
-body.layout-block4 #keyboard-tools :is([data-action="decKeys"], [data-action="octDown"], [data-action="semiDown"]) { --mr: 0px; }
-body.layout-block4 #keyboard-tools :is([data-action="incKeys"], [data-action="octUp"], [data-action="semiUp"]) { --ml: -1px; }
-body.layout-block4 :is(#btn-trans-up, #btn-pitch-up, #btn-release) { --mb: 0px; }
-body.layout-block4 :is(.transpose-label, #tone-input) { --mt: -1px; --mb: 0px; }
-body.layout-block4 :is(#btn-trans-down, #btn-pitch-down, #btn-sustain) { --mt: -1px; }
+body.layout-block4 #app #keyboard-tools :is([data-action="decKeys"], [data-action="octDown"], [data-action="semiDown"]) { --mr: 0px; }
+body.layout-block4 #app #keyboard-tools :is([data-action="incKeys"], [data-action="octUp"], [data-action="semiUp"]) { --ml: -1px; }
+body.layout-block4 #app :is(#btn-trans-up, #btn-pitch-up, #btn-release) { --mb: 0px; }
+body.layout-block4 #app :is(.transpose-label, #tone-input) { --mt: -1px; --mb: 0px; }
+body.layout-block4 #app :is(#btn-trans-down, #btn-pitch-down, #btn-sustain) { --mt: -1px; }
 /* Die Harmonieklaviatur hat seitlich und oben denselben Abstand, so schließen die Listen bündig mit ihr ab. */
 body.layout-block4 #harmony-keyboard { margin: var(--fuge) var(--fuge) 0; }
 
