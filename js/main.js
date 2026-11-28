@@ -15,6 +15,7 @@ import { keepLandscape, lockLandscape } from "./orientation.js";
 import { VERSION } from "./version.js";
 import { markSelected } from "./selectlist.js";
 import { setupTuningEditor, tuningListEntries, ADJUST_ENTRY } from "./tuningeditor.js";
+import { setupTuningPaste, PASTE_ENTRY } from "./tuningpaste.js";
 
 // Schalter für Prototypen (?name=wert), siehe options.js.
 const options = readOptions(location.search);
@@ -85,7 +86,11 @@ function init() {
   });
   setupHarmony(harmonyKeyboard, updateRootHighlight, tuningEditor);
   setupInstrument(audioEngine);
-  setupTuning(tuningEditor);
+  const tuningPaste = setupTuningPaste({
+    panel: document.getElementById("tuning-paste"),
+    tuningControl: document.getElementById("tuning")
+  });
+  setupTuning(tuningEditor, tuningPaste);
   const sustain = setupSustain(synth, mainKeyboard);
   setupComputerKeyboard(mainKeyboard, synth, audioEngine, sustain);
   setupPitch();
@@ -276,8 +281,9 @@ function setupInstrument(audioEngine) {
   showName();
 }
 
-// Auswahlliste für die Stimmung: eigene Stimmungen oben, am Ende „Stimmung anpassen“ (Z3.4).
-function setupTuning(tuningEditor) {
+// Auswahlliste für die Stimmung: eigene Stimmungen oben, am Ende „Stimmung anpassen“ (Z3.4) und „Stimmungen
+// einfügen“ (Z3.5).
+function setupTuning(tuningEditor, tuningPaste) {
   const tuningSelect = document.getElementById("tuning-select");
   let tuningNames = {};
 
@@ -307,6 +313,9 @@ function setupTuning(tuningEditor) {
     if (tuningSelect.value === ADJUST_ENTRY) {
       tuningSelect.value = state.tuningMode;
       tuningEditor.start();
+    } else if (tuningSelect.value === PASTE_ENTRY) {
+      tuningSelect.value = state.tuningMode;
+      tuningPaste.open();
     } else {
       setState("tuningMode", tuningSelect.value);
     }

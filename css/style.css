@@ -745,18 +745,11 @@ body.rotated #app {
 
 /* Z3.9: Alles untereinander: Hinweis, Name, Meldung, Abbrechen und Speichern, unten die Textbox mit „Stimmungen
    kopieren“ daneben. */
-#tuning-editor {
+:is(#tuning-editor, #tuning-paste) {
   grid-area: 1 / 4 / 6 / 8;
   z-index: 5;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-template-rows: auto auto auto minmax(0, 1fr) minmax(0, 1.5fr);
-  grid-template-areas:
-    "hint hint hint hint"
-    "name name name name"
-    "message message message message"
-    "cancel cancel save save"
-    "text text text copy";
   gap: 6px 4%;
   padding: 3% 4%;
   box-sizing: border-box;
@@ -766,7 +759,16 @@ body.rotated #app {
   font-size: clamp(10px, 2.6vmin, 16px);
   text-align: center;
 }
-#tuning-editor[hidden] { display: none; }
+#tuning-editor {
+  grid-template-rows: auto auto auto minmax(0, 1fr) minmax(0, 1.5fr);
+  grid-template-areas:
+    "hint hint hint hint"
+    "name name name name"
+    "message message message message"
+    "cancel cancel save save"
+    "text text text copy";
+}
+:is(#tuning-editor, #tuning-paste)[hidden] { display: none; }
 #tuning-editor p { margin: 0; }
 #tuning-editor .tuning-editor-hint { grid-area: hint; align-self: center; }
 #tuning-editor .tuning-editor-name { grid-area: name; display: flex; align-items: center; gap: 6px; text-align: left; }
@@ -783,7 +785,7 @@ body.rotated #app {
 }
 #tuning-editor-message { grid-area: message; font-size: 0.7em; color: #e88; text-align: left; }
 #tuning-editor-message[hidden] { display: none; }
-#tuning-editor-text {
+:is(#tuning-editor-text, #tuning-paste-text) {
   grid-area: text;
   min-height: 0;
   resize: none;
@@ -803,7 +805,26 @@ body.layout-block4 #tuning-editor-save { --c: var(--save); }
 body.layout-block4 #tuning-editor-cancel { --c: var(--cancel); }
 #tuning-editor-save:disabled { opacity: 0.35; }
 
-/* Z3.9: Beim Anpassen ist der Button „Stimmung“ ausgegraut und reagiert nicht. */
+/* Z3.5: Einfüge-Feld: oben die Textbox, darunter die Meldung, unten Abbrechen und Hinzufügen. */
+#tuning-paste {
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "text text text text"
+    "message message message message"
+    "cancel cancel add add";
+}
+#tuning-paste p { margin: 0; }
+#tuning-paste-text { color: #eee; }
+#tuning-paste-message { grid-area: message; font-size: 0.7em; text-align: left; }
+#tuning-paste-message.error { color: #e88; }
+#tuning-paste-cancel { grid-area: cancel; }
+#tuning-paste-add { grid-area: add; }
+body.layout-block4 :is(#tuning-paste-cancel, #tuning-paste-add) { font-size: inherit; }
+body.layout-block4 #tuning-paste-add { --c: var(--save); }
+body.layout-block4 #tuning-paste-cancel { --c: var(--cancel); }
+#tuning-paste-add:disabled { opacity: 0.35; }
+
+/* Z3.9, Z3.5: Beim Anpassen und Einfügen ist der Button „Stimmung“ ausgegraut und reagiert nicht. */
 #tuning.locked { opacity: 0.35; pointer-events: none; }
 
 /* Intervall-Liste (Z3.4): überdeckt Harmonieklaviatur, Instrument, Stimmung und das Anpass-Feld bis auf den

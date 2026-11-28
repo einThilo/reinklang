@@ -10,17 +10,18 @@ import {
   isValidTuningName, saveCustomTuning, customTuningsText
 } from "./tuning.js";
 import { INTERVALS, nearestIntervalIndex } from "./intervals.js";
+import { PASTE_ENTRY, PASTE_LABEL } from "./tuningpaste.js";
 
 // Wert des Eintrags „Stimmung anpassen“ in der Stimmungsliste; kein Schlüssel einer Stimmung.
 export const ADJUST_ENTRY = "adjust";
 export const ADJUST_LABEL = "✎ Stimmung anpassen";
 
 // Einträge der Stimmungsliste in ihrer Reihenfolge: eigene Stimmungen oben, dann die fest hinterlegten, zuletzt
-// „Stimmung anpassen“. Ein Eintrag: `{ value, name }`.
+// „Stimmung anpassen“ und „Stimmungen einfügen“ (Z3.5). Ein Eintrag: `{ value, name }`.
 export function tuningListEntries(customTunings) {
   const own = Object.entries(customTunings).map(([value, tuning]) => ({ value, name: tuning.name }));
   const builtIn = Object.entries(TUNINGS).map(([value, tuning]) => ({ value, name: tuning.name }));
-  return [...own, ...builtIn, { value: ADJUST_ENTRY, name: ADJUST_LABEL }];
+  return [...own, ...builtIn, { value: ADJUST_ENTRY, name: ADJUST_LABEL }, { value: PASTE_ENTRY, name: PASTE_LABEL }];
 }
 
 // Text der Textbox beim Anpassen (Z3.9): die eigenen Stimmungen von vor dem Anpassen, dazu der Entwurf so, wie er mit

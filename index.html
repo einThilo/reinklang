@@ -74,6 +74,14 @@
     <button id="tuning-editor-cancel" type="button">Abbrechen</button>
     <button id="tuning-editor-save" type="button">Speichern</button>
   </div>
+  <!-- Z3.5: Einfüge-Feld für Stimmungen an der Stelle des Anpass-Felds. Die Meldung setzt tuningpaste.js. -->
+  <div id="tuning-paste" hidden>
+    <textarea id="tuning-paste-text" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off"
+      aria-label="Stimmungen einfügen"></textarea>
+    <p id="tuning-paste-message"></p>
+    <button id="tuning-paste-cancel" type="button">Abbrechen</button>
+    <button id="tuning-paste-add" type="button">Hinzufügen</button>
+  </div>
   <!-- Z3.4: Intervall-Liste für den gewählten Grad, überdeckt Harmonieklaviatur, Instrument, Stimmung und das
        Anpass-Feld; rechts ein ausgegrauter Streifen mit ✕, ✓ und dem Cent-Feld. Die Einträge setzt tuningeditor.js. -->
   <div id="interval-list" hidden></div>

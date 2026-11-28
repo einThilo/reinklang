@@ -3,19 +3,22 @@ import assert from "node:assert/strict";
 
 import { tuningListEntries, degreeOf, ADJUST_ENTRY } from "../js/tuningeditor.js";
 import { TUNINGS, adjustedCopy, customTuningKey } from "../js/tuning.js";
+import { PASTE_ENTRY } from "../js/tuningpaste.js";
 
-test("Stimmungsliste: eigene oben, dann fest hinterlegte, zuletzt „Stimmung anpassen“", () => {
+test("Stimmungsliste: eigene oben, dann fest hinterlegte, zuletzt „Stimmung anpassen“ und „Stimmungen einfügen“", () => {
   const own = adjustedCopy(TUNINGS.thilo);
   const entries = tuningListEntries({ [customTuningKey(own.name)]: own });
   assert.deepEqual(entries[0], { value: "own:Thilo (angepasst)", name: "Thilo (angepasst)" });
-  assert.deepEqual(entries.slice(1, -1).map((e) => e.value), Object.keys(TUNINGS));
-  assert.equal(entries.at(-1).value, ADJUST_ENTRY);
-  assert.equal(tuningListEntries({}).length, Object.keys(TUNINGS).length + 1);
+  assert.deepEqual(entries.slice(1, -2).map((e) => e.value), Object.keys(TUNINGS));
+  assert.deepEqual(entries.slice(-2).map((e) => e.value), [ADJUST_ENTRY, PASTE_ENTRY]);
+  assert.equal(tuningListEntries({}).length, Object.keys(TUNINGS).length + 2);
 });
 
-test("„Stimmung anpassen“ hat keinen Schlüssel einer Stimmung", () => {
-  assert.equal(Object.hasOwn(TUNINGS, ADJUST_ENTRY), false);
-  assert.equal(ADJUST_ENTRY.startsWith("own:"), false);
+test("„Stimmung anpassen“ und „Stimmungen einfügen“ haben keinen Schlüssel einer Stimmung", () => {
+  for (const entry of [ADJUST_ENTRY, PASTE_ENTRY]) {
+    assert.equal(Object.hasOwn(TUNINGS, entry), false);
+    assert.equal(entry.startsWith("own:"), false);
+  }
 });
 
 test("degreeOf: Grad zum Grundton, auch unterhalb und über mehrere Oktaven", () => {

@@ -28,6 +28,7 @@ const FILES = [
   "js/steps.js",
   "js/tuning.js",
   "js/tuningeditor.js",
+  "js/tuningpaste.js",
   "js/version.js",
   "js/wakelock.js",
   "js/zoom.js",
