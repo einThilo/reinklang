@@ -288,6 +288,9 @@ button {
 #keyboard .key.active.black { background: linear-gradient(to bottom, #707070 0%, #484848 45%, #161616 100%); }
 #keyboard .key.held.white { background: linear-gradient(to bottom, #ea8680 0%, #cf4c44 45%, #8a241e 100%); }
 #keyboard .key.held.black { background: linear-gradient(to bottom, #b8403a 0%, #8a2a25 45%, #3a0f0c 100%); }
+/* Gehalten und erneut gedrückt: blasses Rot zwischen Grau und Rot, schwarz etwas röter, sonst wirkt es grau. */
+#keyboard .key.held.active.white { background: linear-gradient(to bottom, #f0d7d5 0%, #d4b4b2 45%, #8c7270 100%); }
+#keyboard .key.held.active.black { background: linear-gradient(to bottom, #8d5d5a 0%, #623c3a 45%, #241312 100%); }
 #keyboard .key.white:is(.active, .held) { box-shadow: inset 0 5px 4px -3px rgba(0,0,0,.4); }
 #keyboard .key.black:is(.active, .held) { box-shadow: 0 4px 8px rgba(0,0,0,.6), inset 0 5px 4px -3px rgba(0,0,0,.6); }
 
