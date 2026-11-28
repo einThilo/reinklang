@@ -216,8 +216,6 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, tuningC
   // --- Intervall-Liste ---
   const degreeLabel = strip.querySelector("#interval-degree");
   const centsInput = strip.querySelector("#interval-cents");
-  // Prototyp ?grad=liste (Z3.12): „Grad n“ als feste Kopfzeile oben in der Liste statt im Streifen.
-  if (document.body.classList.contains("grad-liste")) list.prepend(degreeLabel);
   let rows = null;
   const tapGuard = createTapGuard();
 
@@ -242,9 +240,15 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, tuningC
       const deviation = document.createElement("span");
       deviation.className = "interval-deviation";
       top.append(names, deviation);
+      // Darunter links klein der Wert, rechts unter der Abweichung der Cent-Wert zum Grundton (Z3.12).
       const detail = document.createElement("div");
       detail.className = "interval-detail";
-      detail.textContent = `${entry.value} · ${entry.cents.toFixed(2)} ct`;
+      const value = document.createElement("span");
+      value.textContent = entry.value;
+      const cents = document.createElement("span");
+      cents.className = "interval-root-cents";
+      cents.textContent = `${entry.cents.toFixed(2)} ct`;
+      detail.append(value, cents);
       row.append(top, detail);
       list.appendChild(row);
       return row;
@@ -299,8 +303,12 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, tuningC
     tapGuard.reset();
     showDeviations();
     showValue();
-    // Gescrollt zum bisherigen Wert, mittig.
-    const nearest = nearestIntervalIndex(INTERVALS, valueBeforeList);
+    scrollToValue(valueBeforeList);
+  }
+
+  // Scrollt die Liste so, dass der Eintrag mit dem nächstliegenden Wert mittig steht.
+  function scrollToValue(value) {
+    const nearest = nearestIntervalIndex(INTERVALS, value);
     const row = rows[Math.max(0, nearest)];
     list.scrollTop = row.offsetTop - (list.clientHeight - row.offsetHeight) / 2;
   }
@@ -312,11 +320,13 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, tuningC
     selectedDegree = null;
   }
 
-  function applyValue(value) {
+  // `scroll`: Die Liste folgt dem Wert (Cent-Feld, ▲/▼, Z3.12), nicht aber beim Tipp auf einen Eintrag.
+  function applyValue(value, { scroll = false } = {}) {
     const tuning = withDegreeValue(currentTuning(), selectedDegree, value);
     setState("customTunings", { ...state.customTunings, [editingKey]: tuning });
     showValue();
     showText();
+    if (scroll) scrollToValue(value);
   }
 
   // Ein Tipp (nicht ein Wischen) auf einen Eintrag übernimmt dessen Wert, aber nur, wenn er auf der Liste begonnen
@@ -345,14 +355,14 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, tuningC
   // ▲/▼ (Z3.12): auf die nächste ganze Cent-Zahl, Halten wiederholt wie beim Stimmton.
   for (const [id, direction] of [["#interval-up", 1], ["#interval-down", -1]]) {
     addRepeatOnHold(strip.querySelector(id), () => {
-      if (selectedDegree !== null) applyValue(stepCents(degreeCents(currentTuning(), selectedDegree), direction));
+      if (selectedDegree !== null) applyValue(stepCents(degreeCents(currentTuning(), selectedDegree), direction), { scroll: true });
     });
   }
 
   // Das Cent-Feld übernimmt beim Abschicken (Enter oder Tipp außerhalb), wie der Stimmton; begrenzt auf 0–1200.
   centsInput.addEventListener("change", () => {
     const value = centsInput.value === "" ? null : centsToValue(Number(centsInput.value));
-    if (value !== null && selectedDegree !== null) applyValue(value);
+    if (value !== null && selectedDegree !== null) applyValue(value, { scroll: true });
     else if (selectedDegree !== null) showValue();
   });
   centsInput.addEventListener("keydown", event => {

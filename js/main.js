@@ -35,8 +35,6 @@ document.addEventListener("DOMContentLoaded", init);
 
 function init() {
   setupLayout();
-  // Z3.12: Prototyp ?grad=<wert> setzt die Klasse grad-<wert> am <body>.
-  if (options.grad) document.body.classList.add(`grad-${options.grad}`);
   // L10: Im Hochformat wird die App gedreht (Oberkante rechts).
   keepLandscape(window, document);
 

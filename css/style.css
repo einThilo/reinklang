@@ -800,11 +800,14 @@ body.rotated #app {
 /* ⇤, 1. und „Stimmung aus“ reagieren beim Anpassen nicht und sind ausgegraut. */
 #harmony-keyboard.editing .special { opacity: 0.3; }
 
-/* Z3.9–Z3.11: Anpass-Feld und Einfüge-Feld. Ränder und Abstände in festem Maß (--rand), damit jede Textbox überall
-   gleich weit vom Rand steht; Beschriftungen klein in Türkis über dem Feld; Knöpfe mindestens 30 px zum Tippen. */
+/* Z3.9–Z3.12: Anpass-Feld und Einfüge-Feld. Ränder und Abstände in festem Maß (--rand), damit jede Textbox überall
+   gleich weit vom Rand steht; Beschriftungen klein in Türkis über dem Feld. Keine festen Mindestgrößen: Bei wenig
+   Platz werden Knöpfe und Felder kleiner und die Schrift schrumpft mit Höhe und Breite des Felds (--fit, unten),
+   statt überzustehen (Z3.12). */
 :is(#tuning-editor, #tuning-paste, #tuning-paste-side) {
   --rand: max(6px, 1.6vmin);
-  --knopf: max(30px, 2.4em);
+  --fs: clamp(10px, 2.6vmin, 16px);
+  --fit: var(--fs);
   grid-area: 1 / 4 / 6 / 8;
   z-index: 5;
   display: grid;
@@ -812,28 +815,33 @@ body.rotated #app {
   gap: var(--rand);
   padding: var(--rand);
   box-sizing: border-box;
+  overflow: hidden;
   background: #141517;
   box-shadow: inset 0 0 0 1px #000;
   color: #ccc;
-  font-size: clamp(10px, 2.6vmin, 16px);
+  font-size: var(--fs);
   text-align: center;
 }
 :is(#tuning-editor, #tuning-paste, #tuning-paste-side)[hidden] { display: none; }
 :is(#tuning-editor, #tuning-paste, #tuning-paste-side) p { margin: 0; }
-:is(#tuning-editor, #tuning-paste, #tuning-paste-side) button { min-height: var(--knopf); padding: 0.2em 0.3em; }
-body.layout-block4 :is(#tuning-editor, #tuning-paste, #tuning-paste-side) button { font-size: inherit; }
-:is(#tuning-editor .tuning-editor-name span, #tuning-paste-own-label) {
+:is(#tuning-editor, #tuning-paste, #tuning-paste-side) button { min-height: 0; min-width: 0; padding: 0.2em 0.3em; }
+body.layout-block4 #app :is(#tuning-editor, #tuning-paste, #tuning-paste-side) :is(button, p, span, input) {
+  font-size: var(--fit);
+}
+:is(#tuning-editor-name-label, #tuning-paste-own-label) {
   justify-self: start;
-  align-self: flex-start;
-  font-size: max(10px, 0.85em);
+  align-self: end;
   color: var(--st);
   opacity: 0.9;
+}
+body.layout-block4 #app :is(#tuning-editor, #tuning-paste-side) :is(#tuning-editor-name-label, #tuning-paste-own-label) {
+  font-size: calc(0.85 * var(--fit));
 }
 :is(#tuning-editor-text, #tuning-paste-text, #tuning-paste-own) {
   grid-area: text;
   min-height: 0;
   resize: none;
-  font: max(10px, 0.8em)/1.3 monospace;
+  font: calc(0.8 * var(--fit))/1.3 monospace;
   color: #ccc;
   background: #0b0c0d;
   border: 1px solid #333;
@@ -847,18 +855,22 @@ body.layout-block4 :is(#tuning-editor, #tuning-paste, #tuning-paste-side) button
 }
 :is(#tuning-paste-text, #tuning-editor-text) { color: #eee; }
 
-/* Anpass-Feld (Z3.11): oben der Name mit der Meldung darunter, darunter gleich hoch die Textbox mit „Stimmung
-   kopieren“ daneben und Abbrechen und Speichern. */
+/* Anpass-Feld (Z3.11): oben „Name“ mit der Meldung rechts daneben, darunter das Namensfeld, dann gleich hoch die
+   Textbox mit „Stimmung kopieren“ daneben und Abbrechen und Speichern. Das <label> gibt seine Teile ans Raster. */
 #tuning-editor {
-  grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 0.7fr) minmax(0, 1fr) minmax(0, 1fr);
   grid-template-areas:
+    "label message message message"
     "name name name name"
     "text text text copy"
     "cancel cancel save save";
 }
-#tuning-editor .tuning-editor-name { grid-area: name; display: flex; flex-direction: column; gap: 2px; text-align: left; }
+#tuning-editor .tuning-editor-name { display: contents; }
+#tuning-editor-name-label { grid-area: label; }
 #tuning-editor-name {
-  min-height: var(--knopf);
+  grid-area: name;
+  min-height: 0;
+  min-width: 0;
   box-sizing: border-box;
   font: inherit;
   color: #eee;
@@ -867,7 +879,8 @@ body.layout-block4 :is(#tuning-editor, #tuning-paste, #tuning-paste-side) button
   border-radius: 3px;
   padding: 0 0.4em;
 }
-#tuning-editor-message { font-size: 0.7em; color: #e88; text-align: left; }
+#tuning-editor-message { grid-area: message; align-self: end; color: #e88; text-align: right; }
+body.layout-block4 #app #tuning-editor #tuning-editor-message { font-size: calc(0.7 * var(--fit)); }
 #tuning-editor-message[hidden] { display: none; }
 #tuning-editor-copy { grid-area: copy; }
 #tuning-editor-cancel { grid-area: cancel; }
@@ -877,26 +890,31 @@ body.layout-block4 #tuning-editor-save { --c: var(--save); }
 body.layout-block4 #tuning-editor-cancel { --c: var(--cancel); }
 #tuning-editor-save:disabled { opacity: 0.35; }
 
-/* Einfüge-Feld (Z3.5, Z3.10, Z3.11): links über der Harmonieklaviatur die Einfüge-Textbox, darunter die Meldung mit
+/* Einfüge-Feld (Z3.5, Z3.10–Z3.12): links über der Harmonieklaviatur die Einfüge-Textbox, darunter die Meldung mit
    Abbrechen und Hinzufügen; rechts „Aktuelle Stimmungen:“, die eigenen Stimmungen und „Stimmungen kopieren“. Beide
-   Seiten enden unten gleich, daher dieselbe Knopfzeile und dieselben Ränder: Knöpfe und Textboxen schließen bündig. */
+   Seiten enden unten gleich, daher dieselben Ränder und dieselbe Knopfhöhe: --knopf ist ein Anteil der Höhe des
+   rechten Felds; das linke ist in block4 36/46 so hoch, sein Anteil daher entsprechend größer (unten). */
 #tuning-paste {
+  --knopf: max(30px, 2.4em);
   grid-area: 2 / 2 / 6 / 4;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) var(--knopf);
+  grid-template-rows: minmax(0, 1fr) auto;
   grid-template-areas: "text text text" "message cancel add";
 }
 #tuning-paste-side {
-  grid-template-rows: auto minmax(0, 1fr) var(--knopf);
+  --knopf: max(30px, 2.4em);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas:
     "label label label label"
     "own own own own"
     "copy copy copy copy";
 }
+:is(#tuning-paste, #tuning-paste-side) button { height: var(--knopf); }
 #tuning-paste-own-label { grid-area: label; text-align: left; }
 #tuning-paste-text::placeholder { color: #777; font-family: sans-serif; }
 #tuning-paste-own { grid-area: own; }
-#tuning-paste-message { grid-area: message; align-self: center; font-size: 0.7em; text-align: left; }
+#tuning-paste-message { grid-area: message; align-self: center; text-align: left; }
+body.layout-block4 #app #tuning-paste #tuning-paste-message { font-size: calc(0.7 * var(--fit)); }
 #tuning-paste-message.error { color: #e88; }
 #tuning-paste-copy { grid-area: copy; }
 #tuning-paste-cancel { grid-area: cancel; }
@@ -905,6 +923,15 @@ body.layout-block4 #tuning-paste-copy { --c: var(--st); }
 body.layout-block4 #tuning-paste-add { --c: var(--save); }
 body.layout-block4 #tuning-paste-cancel { --c: var(--cancel); }
 #tuning-paste-add:disabled { opacity: 0.35; }
+
+/* Z3.12: Schrift und Knopfhöhe passen sich der Größe des Felds an (Container-Einheiten). Ältere Browser ohne
+   Container-Abfragen behalten Schrift und Knopfhöhe wie oben. */
+@supports (container-type: size) {
+  :is(#tuning-editor, #tuning-paste, #tuning-paste-side, #interval-strip) { container-type: size; }
+  :is(#tuning-editor, #tuning-paste, #tuning-paste-side) { --fit: min(var(--fs), 8cqh, 4.4cqw); }
+  #tuning-paste-side { --knopf: min(max(30px, 2.4em), 18cqh); }
+  #tuning-paste { --knopf: min(max(30px, 2.4em), 23cqh); }
+}
 
 /* Z3.9, Z3.5: Beim Anpassen und Einfügen ist der Button „Stimmung“ ausgegraut und reagiert nicht. */
 #tuning.locked { opacity: 0.35; pointer-events: none; }
@@ -945,10 +972,12 @@ body.layout-block4 #tuning-paste-cancel { --c: var(--cancel); }
   text-overflow: ellipsis;
 }
 #interval-list .interval-deviation { color: #53a0a0; font-weight: bold; white-space: nowrap; }
-#interval-list .interval-detail { font-size: 0.65em; color: #888; }
+#interval-list .interval-detail { display: flex; justify-content: space-between; gap: 1em; font-size: 0.65em; color: #888; }
+#interval-list .interval-root-cents { color: #53a0a0; }
 #interval-list .interval.current { background: #1f5f60; }
 #interval-list .interval.current .interval-deviation { color: #bfeaea; }
 #interval-list .interval.current .interval-detail { color: #bbb; }
+#interval-list .interval.current .interval-root-cents { color: #bfeaea; }
 
 /* Laufschrift im gewählten Eintrag: Der umbrochene Name läuft nach oben und zurück. Weg und Dauer setzt
    tuningeditor.js. */
@@ -962,51 +991,53 @@ body.layout-block4 #tuning-paste-cancel { --c: var(--cancel); }
   85%, 100% { transform: translateY(var(--ticker-distance)); }
 }
 
-/* Streifen (Z3.12): dunkel wie das Anpass-Feld. Oben ✕ (rot) und ✓ (grün) als einzelne Knöpfe, darunter „Grad n“
-   klein in Türkis und ein Block wie beim Stimmton: ▲, das Cent-Feld mit „ct“ darin, ▼; außen abgerundet, 1 px Fugen. */
+/* Streifen (Z3.12): dunkel wie das Anpass-Feld. Oben ✕ (rot) und ✓ (grün) als einzelne Knöpfe, darunter ein Block
+   wie beim Stimmton: ▲, das Cent-Feld mit „Grad n“ klein oben links und „ct“ rechts darin, ▼; außen abgerundet,
+   1 px Fugen. Alle Zeilen teilen sich die Höhe, die Schrift passt sich Höhe und Breite an (--fit). */
 #interval-strip {
   --rand: max(6px, 1.6vmin);
-  --knopf: max(30px, 2.4em);
-  --zahl: max(34px, 2.4em);
+  --fs: clamp(11px, 3vmin, 16px);
+  --fit: var(--fs);
   grid-area: 1 / 6 / 6 / 8;
   z-index: 6;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-rows: minmax(var(--knopf), 1fr) auto minmax(var(--knopf), 1fr) var(--zahl) minmax(var(--knopf), 1fr);
-  grid-template-areas: "close accept" "degree degree" "up up" "cents cents" "down down";
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr);
+  grid-template-areas: "close accept" "up up" "cents cents" "down down";
   gap: var(--rand);
   padding: var(--rand);
   box-sizing: border-box;
+  overflow: hidden;
   background: #141517;
   box-shadow: inset 0 0 0 1px #000;
   color: #ccc;
-  font-size: clamp(11px, 3vmin, 16px);
+  font-size: var(--fs);
   text-align: center;
 }
+@supports (container-type: size) {
+  #interval-strip { --fit: min(var(--fs), 7cqh, 9cqw); }
+}
+#interval-strip button { min-height: 0; min-width: 0; padding: 0; }
 #interval-close { grid-area: close; }
 #interval-accept { grid-area: accept; }
 #interval-up { grid-area: up; }
 #interval-down { grid-area: down; }
-#interval-degree {
-  grid-area: degree;
-  justify-self: start;
-  align-self: end;
-  font-size: max(10px, 0.85em);
-  color: var(--st);
-  opacity: 0.9;
-}
-body.layout-block4 :is(#interval-close, #interval-accept) { font-size: 1.6em; border-radius: var(--rund); }
+body.layout-block4 #app :is(#interval-close, #interval-accept) { font-size: calc(1.6 * var(--fit)); border-radius: var(--rund); }
 body.layout-block4 #interval-close { --c: var(--cancel); }
 body.layout-block4 #interval-accept { --c: var(--save); }
-body.layout-block4 :is(#interval-up, #interval-down) { --c: var(--st); font-size: 1.2em; }
+body.layout-block4 #app :is(#interval-up, #interval-down) { --c: var(--st); font-size: calc(1.2 * var(--fit)); }
 body.layout-block4 #interval-up { border-radius: var(--rund) var(--rund) 0 0; }
 body.layout-block4 #interval-down { border-radius: 0 0 var(--rund) var(--rund); }
-/* Fugen im Block: Cent-Feld und ▼ liegen 1 px über dem Rand des Knopfs darüber, die Linie ist 1 px. */
-#interval-strip :is(#interval-cents, #interval-down, .interval-unit) { margin-top: calc(-1 * var(--rand) - 1px); }
+/* Fugen im Block: Cent-Feld (mit seinen Beschriftungen) und ▼ liegen 1 px über dem Rand des Knopfs darüber, die
+   Linie ist 1 px. */
+#interval-strip :is(#interval-cents, #interval-down, #interval-degree, .interval-unit) {
+  margin-top: calc(-1 * var(--rand) - 1px);
+}
 #interval-cents {
   grid-area: cents;
   box-sizing: border-box;
   width: 100%;
+  min-width: 0;
   height: calc(100% + var(--rand) + 1px);
   padding: 0 0 0 14%;
   border: 0;
@@ -1014,54 +1045,31 @@ body.layout-block4 #interval-down { border-radius: 0 0 var(--rund) var(--rund); 
   background: #1b2d2d;
   box-shadow: inset 0 0 0 1px #000, inset 0 0 0 3px #27b3b366;
   color: var(--st, #27b3b3);
-  font: bold 1.2em sans-serif;
+  font: bold calc(1.2 * var(--fit)) sans-serif;
   text-align: left;
   -moz-appearance: textfield;
 }
 #interval-cents::-webkit-inner-spin-button,
 #interval-cents::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-/* „ct“ klein im Feld rechts, wie „Hz“ beim Stimmton; nimmt keine Berührung an. */
+/* „ct“ rechts und „Grad n“ oben links im Feld, wie „Hz“ beim Stimmton und die Überschriften der Listen; beide nehmen
+   keine Berührung an. */
 #interval-strip .interval-unit {
   grid-area: cents;
   align-self: center;
   justify-self: end;
   margin-right: 12%;
   color: #53a0a0;
-  font-size: 0.85em;
+  font-size: calc(0.85 * var(--fit));
   pointer-events: none;
 }
-
-/* Prototyp ?grad= (Z3.12): kopf = Überschrift über ✕ und ✓; imfeld = klein oben links im Cent-Feld; liste = feste
-   Kopfzeile oben in der Liste (tuningeditor.js hängt sie dorthin). */
-.grad-kopf #interval-strip {
-  grid-template-rows: auto minmax(var(--knopf), 1fr) minmax(var(--knopf), 1fr) var(--zahl) minmax(var(--knopf), 1fr);
-  grid-template-areas: "degree degree" "close accept" "up up" "cents cents" "down down";
-}
-.grad-kopf #interval-degree { justify-self: center; font-size: 1.1em; font-weight: bold; }
-:is(.grad-imfeld, .grad-liste) #interval-strip {
-  grid-template-rows: minmax(var(--knopf), 1fr) minmax(var(--knopf), 1fr) var(--zahl) minmax(var(--knopf), 1fr);
-  grid-template-areas: "close accept" "up up" "cents cents" "down down";
-}
-.grad-imfeld #interval-strip { --zahl: max(44px, 3.2em); }
-.grad-imfeld #interval-degree {
+#interval-degree {
   grid-area: cents;
   align-self: start;
-  margin: calc(0.35em - var(--rand) - 1px) 0 0 0.6em;
-  font-size: max(9px, 0.7em);
+  justify-self: start;
+  padding: 0.35em 0 0 0.6em;
+  color: var(--st);
+  opacity: 0.9;
+  font-size: calc(0.7 * var(--fit));
   pointer-events: none;
   z-index: 1;
-}
-.grad-imfeld #interval-cents { padding-top: 0.6em; }
-.grad-liste #interval-list > #interval-degree {
-  display: block;
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  padding: 0.3em 0.7em;
-  background: #141517;
-  border-bottom: 1px solid #2c2e32;
-  color: var(--st);
-  opacity: 1;
-  font-size: 0.8em;
-  font-weight: bold;
 }
