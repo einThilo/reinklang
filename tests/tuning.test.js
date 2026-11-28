@@ -220,7 +220,7 @@ test("Tuning aus: gleichstufig mit Oktave 2, auch wenn die Stimmung eine andere 
 });
 
 // Z3.4: eigene Stimmungen und Anpassen.
-import { findTuning, customTuningKey, copyTuning, withDegreeValue, centsToValue } from "../js/tuning.js";
+import { findTuning, customTuningKey, copyTuning, withDegreeValue, centsToValue, stepCents } from "../js/tuning.js";
 
 test("findTuning findet fest hinterlegte und eigene Stimmungen", () => {
   const own = copyTuning(TUNINGS.thilo);
@@ -382,4 +382,16 @@ test("addCustomTunings: doppelter Name, die letzte Zeile gilt an ihrer Stelle", 
   const result = addCustomTunings({}, tunings);
   assert.deepEqual(result.keys, ["own:B", "own:A"]);
   assert.deepEqual(result.customTunings["own:A"].values, TUNINGS.equal.values);
+});
+
+test("stepCents springt auf die nächste ganze Zahl in Pfeilrichtung, begrenzt auf 0–1200 (Z3.12)", () => {
+  assert.equal(stepCents(701.96, 1), "702.00");
+  assert.equal(stepCents(701.96, -1), "701.00");
+  assert.equal(stepCents(702, 1), "703.00");
+  assert.equal(stepCents(702, -1), "701.00");
+  assert.equal(stepCents(701.9999999, 1), "703.00");
+  assert.equal(stepCents(1199.5, 1), "1200.00");
+  assert.equal(stepCents(1200, 1), "1200.00");
+  assert.equal(stepCents(0.4, -1), "0.00");
+  assert.equal(stepCents(0, -1), "0.00");
 });

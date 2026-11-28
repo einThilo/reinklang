@@ -143,6 +143,15 @@ export function centsToValue(cents) {
   return Math.max(0, Math.min(1200, cents)).toFixed(2);
 }
 
+// ▲/▼ am Cent-Feld (Z3.12): springt auf die nächste ganze Zahl in Richtung `direction` (+1 oder −1), begrenzt auf
+// 0–1200. Was gerundet auf zwei Stellen schon ganz ist (wie angezeigt), zählt als ganz: 702,00 → 703.
+export function stepCents(cents, direction) {
+  const shown = Math.round(cents * 100) / 100;
+  const whole = Number.isInteger(shown);
+  const next = direction > 0 ? (whole ? shown + 1 : Math.ceil(shown)) : (whole ? shown - 1 : Math.floor(shown));
+  return centsToValue(next);
+}
+
 // Frequenz eines Tons. Gleichstufig ist Ton n = Stimmton · O^((n − 69)/12) mit dem Oktavverhältnis O der
 // Stimmung; der Grundton ist einer dieser Töne, ein Ton auf Grad g, k Oktaven darüber, ist Grundton · Wert[g] · O^k.
 // Eine unbekannte Stimmung rechnet gleichstufig mit O = 2. `settings.customTunings` sind die eigenen Stimmungen.
