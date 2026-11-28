@@ -5,6 +5,60 @@ const MIN_GAIN = 0.001;
 // K8: doppelter Pegel gegenüber früher (0,3), damit es am Handy lauter ist; der Kompressor fängt ihn ab.
 const MASTER_GAIN = 0.6;
 
+// K7.1 Prototyp „laut“: hinter dem Kompressor verstärkt eine weiche Sättigung (tanh) leise Stellen um
+// SATURATION_DRIVE / tanh(SATURATION_DRIVE) und flacht die Spitzen rund ab.
+const SATURATION_DRIVE = 2.5;
+const SATURATION_POINTS = 2049;
+
+export function saturationCurve(drive = SATURATION_DRIVE, points = SATURATION_POINTS) {
+  const curve = new Float32Array(points);
+  for (let i = 0; i < points; i++) {
+    const x = (2 * i) / (points - 1) - 1;
+    curve[i] = Math.tanh(drive * x) / Math.tanh(drive);
+  }
+  return curve;
+}
+
+// Größter Ausschlag einer Welle aus Sinus-Teiltönen (Index = Nummer des Teiltons), über eine Periode abgetastet.
+export function wavePeak(amplitudes, samples = 1024) {
+  let peak = 0;
+  for (let i = 0; i < samples; i++) {
+    const phase = (2 * Math.PI * i) / samples;
+    let v = 0;
+    for (let k = 1; k < amplitudes.length; k++) if (amplitudes[k]) v += amplitudes[k] * Math.sin(k * phase);
+    peak = Math.max(peak, Math.abs(v));
+  }
+  return peak;
+}
+
+// K7.1 Bass: Handylautsprecher geben unter etwa 200–300 Hz kaum etwas wieder. Bei tiefen Tönen werden Teiltöne
+// darunter geschwächt (linear mit der Frequenz) und Teiltöne von 300 bis 2000 Hz verstärkt, bis Faktor
+// BASS_MAX_BOOST bei 65 Hz Grundfrequenz. Zwischen 200 und 300 Hz geht es stufenlos über.
+const BASS_LOW = 200;
+const BASS_FROM = 300;
+const BASS_UNTIL = 2000;
+const BASS_MAX_BOOST = 3;
+
+function bassWeight(freq, baseFreq) {
+  if (baseFreq >= BASS_FROM) return 1;
+  const boost = Math.min(BASS_MAX_BOOST,
+    1 + (BASS_MAX_BOOST - 1) * Math.log2(BASS_FROM / baseFreq) / Math.log2(BASS_FROM / 65));
+  if (freq < BASS_LOW) return freq / BASS_LOW;
+  if (freq < BASS_FROM) return 1 + (boost - 1) * (freq - BASS_LOW) / (BASS_FROM - BASS_LOW);
+  if (freq <= BASS_UNTIL) return boost;
+  return 1;
+}
+
+// Gewichtet die Teiltöne für Handylautsprecher und bringt die Welle zurück auf ihre bisherige Spitze.
+function applyBass(amplitudes, baseFreq) {
+  if (baseFreq >= BASS_FROM) return amplitudes;
+  const before = wavePeak(amplitudes);
+  for (let k = 1; k < amplitudes.length; k++) amplitudes[k] *= bassWeight(k * baseFreq, baseFreq);
+  const after = wavePeak(amplitudes);
+  if (after > 0) for (let k = 1; k < amplitudes.length; k++) amplitudes[k] *= before / after;
+  return amplitudes;
+}
+
 function interpolateKeyframes(freq, keyframes) {
   const freqs = Object.keys(keyframes).map(Number).sort((a, b) => a - b);
 
@@ -51,7 +105,7 @@ export function harmonicAmplitudes(instrument, baseFreq, nyquist) {
     }
   }
 
-  return amplitudes;
+  return instrument.bass ? applyBass(amplitudes, baseFreq) : amplitudes;
 }
 
 // Lautstärke einer Stimme zum Zeitpunkt t, berechnet aus dem geplanten Verlauf:
@@ -142,6 +196,20 @@ export class AudioEngine {
 
       this.master.connect(this.limiter);
       this.limiter.connect(this.ctx.destination);
+
+      // K7.1 Prototyp: zweite Kette für Instrumente mit `kette: "laut"`, gleicher Kompressor, danach Sättigung.
+      this.lautMaster = this.ctx.createGain();
+      this.lautMaster.gain.value = MASTER_GAIN;
+      this.lautLimiter = this.ctx.createDynamicsCompressor();
+      for (const name of ["threshold", "knee", "ratio", "attack", "release"]) {
+        this.lautLimiter[name].value = this.limiter[name].value;
+      }
+      this.saturation = this.ctx.createWaveShaper();
+      this.saturation.curve = saturationCurve();
+      this.saturation.oversample = "4x";
+      this.lautMaster.connect(this.lautLimiter);
+      this.lautLimiter.connect(this.saturation);
+      this.saturation.connect(this.ctx.destination);
     }
 
     // Ein Anschlag während `silence` bricht das Anhalten ab (S19).
@@ -155,11 +223,18 @@ export class AudioEngine {
     }
   }
 
+  // Beide Ketten (K7.1): die bisherige und die laute.
+  masters() {
+    return [this.master, this.lautMaster];
+  }
+
   restoreMaster() {
-    const g = this.master.gain;
-    g.cancelScheduledValues(0);
-    g.value = MASTER_GAIN;
-    g.setValueAtTime(MASTER_GAIN, this.ctx.currentTime);
+    for (const m of this.masters()) {
+      const g = m.gain;
+      g.cancelScheduledValues(0);
+      g.value = MASTER_GAIN;
+      g.setValueAtTime(MASTER_GAIN, this.ctx.currentTime);
+    }
   }
 
   // S19 (Seite verborgen): blendet in 50 ms aus, beendet danach alle Stimmen sofort und hält die
@@ -168,10 +243,12 @@ export class AudioEngine {
   silence() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    const g = this.master.gain;
-    g.cancelScheduledValues(t);
-    g.setValueAtTime(g.value, t);
-    g.linearRampToValueAtTime(0, t + 0.05);
+    for (const m of this.masters()) {
+      const g = m.gain;
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(g.value, t);
+      g.linearRampToValueAtTime(0, t + 0.05);
+    }
 
     const token = {};
     this.silencing = token;
@@ -226,7 +303,7 @@ export class AudioEngine {
     const instrumentKey = this.currentInstrument;
     const gain = this.ctx.createGain();
     gain.gain.value = 0;
-    gain.connect(this.master);
+    gain.connect(this.instruments[instrumentKey].kette === "laut" ? this.lautMaster : this.master);
 
     const osc = this.ctx.createOscillator();
     osc.setPeriodicWave(this.getWave(instrumentKey, baseFreq));

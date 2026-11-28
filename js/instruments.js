@@ -46,3 +46,11 @@ export const INSTRUMENTS = {
     ]
   }
 };
+
+// K7.1 Prototypen: dieselben Instrumente über die laute Kette (`kette: "laut"`), wahlweise mit Bass für
+// Handylautsprecher (`bass: true`). Werden nach dem Handytest entfernt oder zur Vorgabe.
+for (const key of ["piano", "pad"]) {
+  const base = INSTRUMENTS[key];
+  INSTRUMENTS[`${key}_laut`] = { ...base, name: `${base.name} (laut)`, kette: "laut" };
+  INSTRUMENTS[`${key}_bass`] = { ...base, name: `${base.name} (laut + Bass)`, kette: "laut", bass: true };
+}
