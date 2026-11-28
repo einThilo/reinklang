@@ -252,9 +252,6 @@ button {
   box-sizing: border-box;
 }
 
-.key.held.white { background: linear-gradient(to bottom, #c88 0%, #a44 100%); }
-.key.held.black { background: linear-gradient(to bottom, #a44 0%, #600 100%); }
-
 .key.white {
   background: linear-gradient(to bottom, #fff 0%, #ddd 100%);
   border: 1px solid #999;
@@ -284,6 +281,15 @@ button {
 .key.black .key-label { color: #ccc; }
 .key.active.white { background: linear-gradient(to bottom, #bff 0%, #7cc 100%); }
 .key.active.black { background: linear-gradient(to bottom, #6aa 0%, #355 100%); }
+
+/* Hauptklaviatur, gedrückt grau, gehalten rot (Z12.1), in allen Layouts. Gekippte Taste (Z12.6): oben hell,
+   ab der Mitte schneller dunkler, schmaler Schatten an der Oberkante wie ein Scharnier. */
+#keyboard .key.active.white { background: linear-gradient(to bottom, #f2f2f2 0%, #d6d6d6 45%, #8c8c8c 100%); }
+#keyboard .key.active.black { background: linear-gradient(to bottom, #707070 0%, #484848 45%, #161616 100%); }
+#keyboard .key.held.white { background: linear-gradient(to bottom, #ea8680 0%, #cf4c44 45%, #8a241e 100%); }
+#keyboard .key.held.black { background: linear-gradient(to bottom, #b8403a 0%, #8a2a25 45%, #3a0f0c 100%); }
+#keyboard .key.white:is(.active, .held) { box-shadow: inset 0 5px 4px -3px rgba(0,0,0,.4); }
+#keyboard .key.black:is(.active, .held) { box-shadow: 0 4px 8px rgba(0,0,0,.6), inset 0 5px 4px -3px rgba(0,0,0,.6); }
 
 @media screen and (-webkit-min-device-pixel-ratio: 0) {
   .tone-input-group input:focus {
@@ -599,12 +605,6 @@ body.layout-block4 #btn-release.has-held {
   box-shadow: inset 0 7px 0 var(--play), inset 0 0 0 1px #000;
 }
 body.layout-block4 #btn-release.selected { background: #a13a34; color: #fff; }
-
-/* Hauptklaviatur: gehalten in der Spielfarbe, gedrückt neutral hellgrau. */
-body.layout-block4 #keyboard .key.held.white { background: linear-gradient(to bottom, #e47c77, #c73f37); }
-body.layout-block4 #keyboard .key.held.black { background: linear-gradient(to bottom, #ad3630, #611f1b); }
-body.layout-block4 #keyboard .key.active.white { background: linear-gradient(to bottom, #eee, #bbb); }
-body.layout-block4 #keyboard .key.active.black { background: linear-gradient(to bottom, #666, #333); }
 
 /* Harmonieklaviatur: Häuser grau, das gewählte in der Stimmungsfarbe (blass bei Automatik). */
 body.layout-block4 #harmony-keyboard .key { background: var(--house); }
