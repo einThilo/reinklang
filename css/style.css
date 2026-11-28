@@ -743,8 +743,8 @@ body.rotated #app {
 /* ⇤, 1. und „Stimmung aus“ reagieren beim Anpassen nicht und sind ausgegraut. */
 #harmony-keyboard.editing .special { opacity: 0.3; }
 
-/* Z3.9: Alles untereinander: Hinweis, Name, Meldung, Abbrechen und Speichern, unten die Textbox mit „Stimmungen
-   kopieren“ daneben. */
+/* Z3.9: Alles untereinander: Hinweis, Name, Meldung, Abbrechen und Speichern, unten die Textbox mit „Stimmung
+   kopieren“ daneben; die Textbox ist editierbar (Z3.10). */
 :is(#tuning-editor, #tuning-paste, #tuning-paste-side) {
   grid-area: 1 / 4 / 6 / 8;
   z-index: 5;
@@ -820,7 +820,7 @@ body.layout-block4 #tuning-editor-cancel { --c: var(--cancel); }
     "cancel cancel add add";
 }
 #tuning-paste p { margin: 0; }
-#tuning-paste-text { color: #eee; }
+:is(#tuning-paste-text, #tuning-editor-text) { color: #eee; }
 #tuning-paste-own { grid-area: own; }
 #tuning-paste-message { grid-area: message; font-size: 0.7em; text-align: left; }
 #tuning-paste-message.error { color: #e88; }

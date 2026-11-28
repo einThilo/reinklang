@@ -160,6 +160,33 @@ ${P} .z21-tap { font-size: clamp(16px, 5vmin, 30px); }
 ${P} .z21-texts { list-style: none; margin: 1vh 0 0; padding: 0 6vw; font-size: clamp(11px, 3.2vmin, 18px);
   font-weight: normal; line-height: 1.4; color: #ddd; }`;
 
+
+// Z3.10: Feld „Stimmungen kopieren/einfügen“ öffnen, vorher zwei eigene Stimmungen anlegen, damit rechts etwas steht.
+// `moves` hängt Elemente um: { "#ziel": ["#element", …] }. Die Knöpfe behalten ihre Funktion.
+const PASTE_EXAMPLE = "Thilo | 17/16 9/8 6/5 5/4 4/3 7/5 3/2 8/5 5/3 7/4 15/8 2/1\n" +
+  "Mein Test | 16/15 9/8 6/5 5/4 4/3 45/32 3/2 8/5 5/3 9/5 15/8 2/1";
+function openPaste(doc, win, { moves = {}, placeholder = "", labels = {} } = {}) {
+  const select = doc.getElementById("tuning-select");
+  const choose = () => { select.value = "paste"; select.dispatchEvent(new win.Event("change")); };
+  const text = doc.getElementById("tuning-paste-text");
+  choose();
+  text.value = PASTE_EXAMPLE;
+  text.dispatchEvent(new win.Event("input"));
+  doc.getElementById("tuning-paste-add").click();
+  for (const [target, items] of Object.entries(moves)) {
+    for (const item of items) doc.querySelector(target).appendChild(doc.querySelector(item));
+  }
+  for (const [id, label] of Object.entries(labels)) doc.getElementById(id).textContent = label;
+  text.placeholder = placeholder;
+  choose();
+}
+const HINT = "kopierte Stimmungen hier einfügen";
+
+// Gemeinsam für die Z3.10-Entwürfe: Knöpfe gleich groß, Platzhalter grau.
+const PASTE_BASE = `
+${P} #tuning-paste-text::placeholder { color: #777; font-family: sans-serif; }
+${P} :is(#tuning-paste-cancel, #tuning-paste-add) { font-size: 1.1em; }`;
+
 const TOPICS = {
   w3: {
     name: "W3 Stimmton-Feld",
@@ -321,6 +348,59 @@ ${P} .mini-keys { display: inline-block; width: 1.6em; height: 1em; margin-right
           "#btn-pitch-down": "▼",
           "#btn-pitch-up": "▲"
         })
+      }
+    }
+  },
+
+  paste: {
+    name: "Z3.10 Kopieren/Einfügen",
+    desc: "Anordnung von Einfüge-Textbox, Meldung, eigenen Stimmungen und Knöpfen. Das Feld ist schon offen, " +
+      "zwei eigene Stimmungen sind angelegt. „neu laden“ öffnet es wieder. Die Knöpfe funktionieren.",
+    variants: {
+      heute: { name: "heute", desc: "Zum Vergleich.", css: "", run: (doc, win) => openPaste(doc, win) },
+      d: {
+        name: "Drei Spalten (Nutzer)",
+        desc: "Links Einfügen mit Platzhalter, darunter die Meldung; daneben Abbrechen und Speichern übereinander; " +
+          "rechts oben die eigenen Stimmungen, darunter „Stimmungen kopieren“.",
+        css: PASTE_BASE + `
+${P} #tuning-paste-side { grid-template-rows: repeat(4, minmax(0, 1fr));
+  grid-template-areas: "cancel cancel own own" "cancel cancel own own" "add add own own" "add add copy copy"; }`,
+        run: (doc, win) => openPaste(doc, win, { placeholder: HINT, labels: { "tuning-paste-add": "Speichern" } })
+      },
+      a: {
+        name: "Knöpfe beim Feld",
+        desc: "Abbrechen und Hinzufügen links direkt unter der Einfüge-Textbox, neben der Meldung; rechts nur die " +
+          "eigenen Stimmungen mit „Kopieren“.",
+        css: PASTE_BASE + `
+${P} #tuning-paste { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) minmax(0, 0.45fr);
+  grid-template-areas: "text text text" "message cancel add"; }
+${P} #tuning-paste-message { align-self: center; }
+${P} #tuning-paste-side { grid-template-rows: minmax(0, 1fr); grid-template-areas: "own own own copy"; }`,
+        run: (doc, win) => openPaste(doc, win, { placeholder: HINT,
+          moves: { "#tuning-paste": ["#tuning-paste-cancel", "#tuning-paste-add"] } })
+      },
+      b: {
+        name: "Getauscht",
+        desc: "Links groß die eigenen Stimmungen mit „Kopieren“; rechts Einfügen, Meldung, Abbrechen und Hinzufügen.",
+        css: PASTE_BASE + `
+${P} #tuning-paste { grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "own" "copy"; }
+${P} #tuning-paste-copy { padding: 6px; }
+${P} #tuning-paste-side { grid-template-rows: minmax(0, 1fr) auto minmax(0, 0.6fr);
+  grid-template-areas: "text text text text" "message message message message" "cancel cancel add add"; }`,
+        run: (doc, win) => openPaste(doc, win, { placeholder: HINT, moves: {
+          "#tuning-paste": ["#tuning-paste-own", "#tuning-paste-copy"],
+          "#tuning-paste-side": ["#tuning-paste-text", "#tuning-paste-message"] } })
+      },
+      c: {
+        name: "Text links, Knöpfe rechts",
+        desc: "Links beide Textboxen untereinander (oben Einfügen mit Meldung, unten die eigenen); rechts die drei " +
+          "Knöpfe untereinander.",
+        css: PASTE_BASE + `
+${P} #tuning-paste { grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-areas: "text" "message" "own"; }
+${P} #tuning-paste-side { grid-template-rows: repeat(3, minmax(0, 1fr));
+  grid-template-areas: "copy copy copy copy" "cancel cancel cancel cancel" "add add add add"; }`,
+        run: (doc, win) => openPaste(doc, win, { placeholder: HINT, moves: { "#tuning-paste": ["#tuning-paste-own"] } })
       }
     }
   },

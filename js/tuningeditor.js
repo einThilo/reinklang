@@ -1,13 +1,14 @@
 // Stimmung anpassen (Z3.4, Z3.9): Eine fest hinterlegte Stimmung wird als eigene Kopie gleichen Namens angepasst,
 // eine eigene direkt. Ein Tipp auf ein Haus der Harmonieklaviatur wählt dessen Grad zum Grundton; Grad 0 ist nicht
 // änderbar. Jede Änderung klingt sofort, behalten wird sie erst mit „Speichern“ unter dem Namen aus dem Feld;
-// „Abbrechen“ stellt Stimmung und eigene Stimmungen von vorher wieder her. Eigene Stimmungen gelten bis zum Neuladen. Die Intervall-Liste öffnet sich mit dem Tipp auf ein Haus; ein Eintrag gilt
+// „Abbrechen“ stellt Stimmung und eigene Stimmungen von vorher wieder her. Eigene Stimmungen gelten bis zum Neuladen.
+// Die Textbox zeigt den Entwurf als eine Zeile und ist editierbar (Z3.10). Die Intervall-Liste öffnet sich mit dem Tipp auf ein Haus; ein Eintrag gilt
 // sofort, ohne eigenen Klang, und die Liste bleibt offen. Sustain, Release und Hauptklaviatur bleiben nutzbar.
 
 import { state, setState, setStates, onStateChange } from "./state.js";
 import {
   TUNINGS, CUSTOM_PREFIX, findTuning, customTuningKey, copyTuning, withDegreeValue, centsToValue, formatCents,
-  isValidTuningName, saveCustomTuning, customTuningsText
+  isValidTuningName, saveCustomTuning, formatTuningLine, parseTuningLine
 } from "./tuning.js";
 import { INTERVALS, nearestIntervalIndex } from "./intervals.js";
 import { PASTE_ENTRY, PASTE_LABEL, setupCopyButton } from "./tuningpaste.js";
@@ -15,6 +16,8 @@ import { PASTE_ENTRY, PASTE_LABEL, setupCopyButton } from "./tuningpaste.js";
 // Wert des Eintrags „Stimmung anpassen“ in der Stimmungsliste; kein Schlüssel einer Stimmung.
 export const ADJUST_ENTRY = "adjust";
 export const ADJUST_LABEL = "✎ Stimmung anpassen";
+
+const NAME_HINT = "Erlaubt: Buchstaben, Ziffern, Leerzeichen und - _ . , ( ) + ' #";
 
 // Angezeigter Name einer Stimmung (Z3.5): eigene mit „~“ direkt davor, damit man sie von fest hinterlegten gleichen
 // Namens unterscheidet. Das „~“ gehört nicht zum Namen.
@@ -34,10 +37,20 @@ export function tuningListEntries(customTunings, currentKey) {
   return [...own, ...builtIn, adjust, { value: PASTE_ENTRY, name: PASTE_LABEL }];
 }
 
-// Text der Textbox beim Anpassen (Z3.9): die eigenen Stimmungen von vor dem Anpassen, dazu der Entwurf so, wie er mit
-// dem Namen aus dem Feld gespeichert würde. Bei ungültigem Namen nur die bisherigen.
-export function editorText(customTunings, draft, name) {
-  return customTuningsText(isValidTuningName(name) ? saveCustomTuning(customTunings, draft, name) : customTunings);
+// Zeile der Textbox beim Anpassen (Z3.10): nur der Entwurf, mit dem Namen aus dem Namensfeld.
+export function editorLine(draft, name) {
+  return formatTuningLine({ name: name.trim(), values: draft.values });
+}
+
+// Prüft den Text der Textbox beim Anpassen (Z3.10): genau eine gültige Zeile, auch Grad 12 darf sich ändern.
+// Ergebnis: `{ ok, message, tuning }`.
+export function checkEditorLine(text) {
+  const lines = text.split(/\r?\n/).filter(line => line.trim() !== "");
+  if (lines.length === 0) return { ok: false, message: "Eine Zeile: Name | 12 Werte" };
+  if (lines.length > 1) return { ok: false, message: "Nur eine Zeile: Name | 12 Werte" };
+  const tuning = parseTuningLine(lines[0]);
+  if (tuning.error) return { ok: false, message: tuning.error };
+  return { ok: true, message: "", tuning };
 }
 
 // Grad eines Tons zum Grundton, 0 bis 11.
@@ -104,16 +117,33 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, tuningC
     tuningControl.classList.toggle("locked", editing);
   }
 
-  // Ungültiger Name: „Speichern“ ausgegraut, Meldung mit den erlaubten Zeichen.
-  function checkName() {
-    const valid = isValidTuningName(nameInput.value);
-    saveButton.disabled = !valid;
-    nameMessage.hidden = valid;
-    showText();
+  // Fehlerhafte Zeile in der Textbox oder ungültiger Name: „Speichern“ ausgegraut, darunter eine Meldung.
+  let lineError = null;
+  function showCheck() {
+    const message = lineError ?? (isValidTuningName(nameInput.value) ? null : NAME_HINT);
+    saveButton.disabled = message !== null;
+    nameMessage.hidden = message === null;
+    nameMessage.textContent = message ?? "";
   }
 
+  // Schreibt die Zeile neu (nach Änderungen über Namensfeld oder Liste); eine fehlerhafte Eingabe ist damit ersetzt.
   function showText() {
-    textBox.value = editorText(before.customTunings, currentTuning(), nameInput.value);
+    textBox.value = editorLine(currentTuning(), nameInput.value);
+    lineError = null;
+    showCheck();
+  }
+
+  // Eingabe in der Textbox (Z3.10): Eine gültige Zeile klingt sofort, ihr Name steht im Namensfeld. Bei einer
+  // fehlerhaften bleibt der letzte gültige Stand.
+  function readText() {
+    const result = checkEditorLine(textBox.value);
+    lineError = result.ok ? null : result.message;
+    if (result.ok) {
+      nameInput.value = result.tuning.name;
+      const { values, ratios } = result.tuning;
+      setState("customTunings", { ...state.customTunings, [editingKey]: { name: currentTuning().name, values, ratios } });
+    }
+    showCheck();
   }
 
   // Beginnt das Anpassen. Eine fest hinterlegte Stimmung wird zuerst als eigene Arbeitskopie gleichen Namens angelegt;
@@ -132,7 +162,7 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, tuningC
     editingKey = state.tuningMode;
     selectedDegree = null;
     nameInput.value = currentTuning().name;
-    checkName();
+    showText();
     panel.hidden = false;
     markEditing();
   }
@@ -141,6 +171,7 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, tuningC
     if (!editing) return;
     if (!list.hidden) closeList();
     if (document.activeElement === nameInput) nameInput.blur();
+    if (document.activeElement === textBox) textBox.blur();
     editing = false;
     panel.hidden = true;
     markEditing();
@@ -153,7 +184,7 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, tuningC
   }
 
   function save() {
-    if (!editing || !isValidTuningName(nameInput.value)) return;
+    if (!editing || saveButton.disabled) return;
     const customTunings = saveCustomTuning(before.customTunings, currentTuning(), nameInput.value);
     stop();
     setStates({ customTunings, tuningMode: customTuningKey(nameInput.value.trim()) });
@@ -170,10 +201,16 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, tuningC
   panel.querySelector("#tuning-editor-cancel").addEventListener("click", cancel);
   saveButton.addEventListener("click", save);
   setupCopyButton(copyButton, textBox);
-  nameInput.addEventListener("input", checkName);
-  nameInput.addEventListener("keydown", event => {
-    if (event.key === "Enter") nameInput.blur();
-  });
+  nameInput.addEventListener("input", showText);
+  textBox.addEventListener("input", readText);
+  // Enter schließt die Eingabe, statt eine zweite Zeile anzufangen.
+  for (const input of [nameInput, textBox]) {
+    input.addEventListener("keydown", event => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      input.blur();
+    });
+  }
 
   // --- Intervall-Liste ---
   const degreeLabel = strip.querySelector("#interval-degree");
@@ -314,6 +351,7 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, tuningC
   document.addEventListener("pointerdown", event => {
     if (document.activeElement === centsInput && event.target !== centsInput) centsInput.blur();
     if (document.activeElement === nameInput && event.target !== nameInput) nameInput.blur();
+    if (document.activeElement === textBox && event.target !== textBox) textBox.blur();
   }, { capture: true });
 
   // Sicherung: Beim Anpassen ist der Button „Stimmung“ ausgegraut und „Stimmung aus“ gesperrt. Ändert sich Stimmung
