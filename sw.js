@@ -1,7 +1,8 @@
 // Z7: Service Worker, damit Reinklang ohne Netz startet. Regel: zuerst aus dem Netz (neueste Fassung, wird
 // gespeichert); antwortet das Netz nicht binnen WAIT_MS oder gar nicht, die gespeicherte Fassung.
 // Läuft nur über https:// oder localhost. Umstellung auf „zuerst aus dem Speicher“ beim Beiseitelegen: Z16.
-const CACHE = "reinklang";
+// S21: Neuer Name, wenn sich die Art des Speicherns ändert; beim Aktivieren werden andere Speicher gelöscht.
+const CACHE = "reinklang-2";
 const WAIT_MS = 3000;
 
 // Alle Dateien der Seite, beim Einrichten gespeichert, damit sie nach dem ersten Öffnen ohne Netz läuft.
@@ -46,7 +47,9 @@ self.addEventListener("install", event => {
 });
 
 self.addEventListener("activate", event => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(caches.keys()
+    .then(names => Promise.all(names.filter(name => name !== CACHE).map(name => caches.delete(name))))
+    .then(() => self.clients.claim()));
 });
 
 self.addEventListener("fetch", event => {
@@ -55,12 +58,21 @@ self.addEventListener("fetch", event => {
   event.respondWith(networkFirst(request));
 });
 
+// S21: gespeichert und gesucht ohne den Zusatz nach `?`, damit ?diagnose=1 oder ?layout=… dieselbe (neueste)
+// Fassung finden. Nicht über `ignoreSearch`: Chrome liefert damit den ältesten Treffer, z. B. eine alte Seite.
+function cacheKey(url) {
+  const key = new URL(url);
+  key.search = "";
+  return key.href;
+}
+
 async function networkFirst(request) {
   const cache = await caches.open(CACHE);
+  const key = cacheKey(request.url);
   // Über die Adresse statt über `request`: Chrome lehnt eine Seitenanfrage (mode „navigate“) mit Zusatzangaben
   // ab. `no-cache`: am Browser-Zwischenspeicher vorbei beim Server nachfragen (GitHub Pages: 10 min).
   const network = fetch(request.url, { cache: "no-cache" }).then(response => {
-    if (response.ok) cache.put(request, response.clone());
+    if (response.ok) cache.put(key, response.clone());
     return response;
   });
   try {
@@ -70,7 +82,6 @@ async function networkFirst(request) {
   } catch {
     // ohne Netz: weiter mit der gespeicherten Fassung
   }
-  // `ignoreSearch`: auch ?layout=… oder ?diagnose=1 finden die gespeicherte Seite.
-  const cached = await cache.match(request, { ignoreSearch: true });
+  const cached = await cache.match(key);
   return cached || network;
 }
