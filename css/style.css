@@ -758,22 +758,22 @@ body.layout-block4 :is(#fullscreen-toggle, #tuning-editor-copy, #tuning-editor-c
 body.layout-block4 :is(button, .picker-label)::after { border-radius: inherit; }
 /* Hinter den gerundeten Listen der dunkle Grund, nicht das Hell der Grundregeln. */
 body.layout-block4 .sound-control-group { background: transparent; }
-/* Fugen: innerhalb eines Blocks bleibt die Linie (2 px), nach außen hat jeder Block einen Abstand --fuge, sodass
-   zwischen zwei Blöcken eine breitere Fuge entsteht. */
-body.layout-block4 { --fuge: max(2px, 0.6vmin); }
-body.layout-block4 :is(#keyboard-tools button, .tone-btn, .transpose-label, #pitch button, #fullscreen-toggle,
-  .sustain-release-half, #tuning, #instrument) { width: auto; height: auto; margin: 0; }
-body.layout-block4 #keyboard-tools :is([data-action="decKeys"], [data-action="octDown"], [data-action="semiDown"]) {
-  margin: var(--fuge) 0 var(--fuge) var(--fuge);
+/* Fugen: Innerhalb eines Blocks liegt der zweite Knopf 1 px über dem Rand des ersten, die Linie ist 1 px. Nach außen
+   hat jeder Block den Abstand --fuge, zwischen zwei Blöcken überall gleich. Die Größe wird ausgerechnet (Zelle minus
+   Abstand), damit jeder Knopf seine Zelle füllt; Abstände je Seite in --mt, --mr, --mb, --ml. */
+body.layout-block4 { --fuge: max(1px, 0.25vmin); }
+body.layout-block4 :is(#keyboard-tools button, .tone-btn, .transpose-label, #pitch button, #tone-input, #fullscreen-toggle,
+  .sustain-release-half, #tuning, #instrument) {
+  --mt: var(--fuge); --mr: var(--fuge); --mb: var(--fuge); --ml: var(--fuge);
+  margin: var(--mt) var(--mr) var(--mb) var(--ml);
+  width: calc(100% - var(--ml) - var(--mr));
+  height: calc(100% - var(--mt) - var(--mb));
 }
-body.layout-block4 #keyboard-tools :is([data-action="incKeys"], [data-action="octUp"], [data-action="semiUp"]) {
-  margin: var(--fuge) var(--fuge) var(--fuge) 0;
-}
-body.layout-block4 :is(#btn-trans-up, #btn-pitch-up, #btn-release) { margin: var(--fuge) var(--fuge) 0; }
-body.layout-block4 :is(#btn-trans-down, #btn-pitch-down, #btn-sustain) { margin: 0 var(--fuge) var(--fuge); }
-body.layout-block4 .transpose-label { margin: 0 var(--fuge); }
-body.layout-block4 #tone-input { margin: 0 var(--fuge); width: calc(100% - 2 * var(--fuge)); }
-body.layout-block4 :is(#fullscreen-toggle, #tuning, #instrument) { margin: var(--fuge); }
+body.layout-block4 #keyboard-tools :is([data-action="decKeys"], [data-action="octDown"], [data-action="semiDown"]) { --mr: 0px; }
+body.layout-block4 #keyboard-tools :is([data-action="incKeys"], [data-action="octUp"], [data-action="semiUp"]) { --ml: -1px; }
+body.layout-block4 :is(#btn-trans-up, #btn-pitch-up, #btn-release) { --mb: 0px; }
+body.layout-block4 :is(.transpose-label, #tone-input) { --mt: -1px; --mb: 0px; }
+body.layout-block4 :is(#btn-trans-down, #btn-pitch-down, #btn-sustain) { --mt: -1px; }
 
 /* L10 (js/orientation.js): Im Hochformat wird die App gedreht, ihre Oberkante
    liegt rechts. Die Maße kommen aus dem Fenster (--win-w, --win-h), weil 100vh am Handy die Leisten
