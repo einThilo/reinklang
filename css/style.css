@@ -800,15 +800,17 @@ body.rotated #app {
 /* ⇤, 1. und „Stimmung aus“ reagieren beim Anpassen nicht und sind ausgegraut. */
 #harmony-keyboard.editing .special { opacity: 0.3; }
 
-/* Z3.9, Z3.10: Alles untereinander: Hinweis, Name, Abbrechen und Speichern, die Meldung direkt über der Textbox,
-   unten die Textbox (editierbar, niedrig) mit „Stimmung kopieren“ daneben. */
+/* Z3.9–Z3.11: Anpass-Feld und Einfüge-Feld. Ränder und Abstände in festem Maß (--rand), damit jede Textbox überall
+   gleich weit vom Rand steht; Beschriftungen klein in Türkis über dem Feld; Knöpfe mindestens 30 px zum Tippen. */
 :is(#tuning-editor, #tuning-paste, #tuning-paste-side) {
+  --rand: max(6px, 1.6vmin);
+  --knopf: max(30px, 2.4em);
   grid-area: 1 / 4 / 6 / 8;
   z-index: 5;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px 4%;
-  padding: 3% 4%;
+  gap: var(--rand);
+  padding: var(--rand);
   box-sizing: border-box;
   background: #141517;
   box-shadow: inset 0 0 0 1px #000;
@@ -816,37 +818,22 @@ body.rotated #app {
   font-size: clamp(10px, 2.6vmin, 16px);
   text-align: center;
 }
-#tuning-editor {
-  grid-template-rows: auto minmax(0, 1fr) minmax(0, 1.3fr) auto minmax(0, 0.8fr);
-  grid-template-areas:
-    "hint hint hint hint"
-    "name name name name"
-    "cancel cancel save save"
-    "message message message message"
-    "text text text copy";
-}
 :is(#tuning-editor, #tuning-paste, #tuning-paste-side)[hidden] { display: none; }
-#tuning-editor p { margin: 0; }
-#tuning-editor .tuning-editor-hint { grid-area: hint; align-self: center; }
-#tuning-editor .tuning-editor-name { grid-area: name; display: flex; align-items: stretch; gap: 6px; text-align: left; }
-#tuning-editor .tuning-editor-name span { align-self: center; font-size: 0.75em; opacity: 0.85; }
-#tuning-editor-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  font: inherit;
-  color: #eee;
-  background: #2a2d32;
-  border: 1px solid var(--st);
-  border-radius: 3px;
-  padding: 3px 5px;
+:is(#tuning-editor, #tuning-paste, #tuning-paste-side) p { margin: 0; }
+:is(#tuning-editor, #tuning-paste, #tuning-paste-side) button { min-height: var(--knopf); padding: 0.2em 0.3em; }
+body.layout-block4 :is(#tuning-editor, #tuning-paste, #tuning-paste-side) button { font-size: inherit; }
+:is(#tuning-editor .tuning-editor-name span, #tuning-paste-own-label) {
+  justify-self: start;
+  align-self: flex-start;
+  font-size: max(10px, 0.85em);
+  color: var(--st);
+  opacity: 0.9;
 }
-#tuning-editor-message { grid-area: message; font-size: 0.7em; color: #e88; text-align: left; }
-#tuning-editor-message[hidden] { display: none; }
 :is(#tuning-editor-text, #tuning-paste-text, #tuning-paste-own) {
   grid-area: text;
   min-height: 0;
   resize: none;
-  font: 0.7em/1.3 monospace;
+  font: max(10px, 0.8em)/1.3 monospace;
   color: #ccc;
   background: #0b0c0d;
   border: 1px solid #333;
@@ -858,108 +845,66 @@ body.rotated #app {
   scrollbar-width: thin;
   scrollbar-color: #444 transparent;
 }
+:is(#tuning-paste-text, #tuning-editor-text) { color: #eee; }
+
+/* Anpass-Feld (Z3.11): oben der Name mit der Meldung darunter, darunter gleich hoch die Textbox mit „Stimmung
+   kopieren“ daneben und Abbrechen und Speichern. */
+#tuning-editor {
+  grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas:
+    "name name name name"
+    "text text text copy"
+    "cancel cancel save save";
+}
+#tuning-editor .tuning-editor-name { grid-area: name; display: flex; flex-direction: column; gap: 2px; text-align: left; }
+#tuning-editor-name {
+  min-height: var(--knopf);
+  box-sizing: border-box;
+  font: inherit;
+  color: #eee;
+  background: #2a2d32;
+  border: 1px solid var(--st);
+  border-radius: 3px;
+  padding: 0 0.4em;
+}
+#tuning-editor-message { font-size: 0.7em; color: #e88; text-align: left; }
+#tuning-editor-message[hidden] { display: none; }
 #tuning-editor-copy { grid-area: copy; }
 #tuning-editor-cancel { grid-area: cancel; }
 #tuning-editor-save { grid-area: save; }
-body.layout-block4 :is(#tuning-editor-copy, #tuning-editor-cancel, #tuning-editor-save) { --c: var(--st); font-size: inherit; }
+body.layout-block4 #tuning-editor-copy { --c: var(--st); }
 body.layout-block4 #tuning-editor-save { --c: var(--save); }
 body.layout-block4 #tuning-editor-cancel { --c: var(--cancel); }
 #tuning-editor-save:disabled { opacity: 0.35; }
 
-/* Z3.5, Z3.10: Kopieren/Einfügen. Links über der Harmonieklaviatur die Einfüge-Textbox, darunter die Meldung mit
-   Abbrechen und Hinzufügen daneben; rechts „Aktuelle Stimmungen:“, die eigenen Stimmungen und darunter „Stimmungen
-   kopieren“. */
+/* Einfüge-Feld (Z3.5, Z3.10, Z3.11): links über der Harmonieklaviatur die Einfüge-Textbox, darunter die Meldung mit
+   Abbrechen und Hinzufügen; rechts „Aktuelle Stimmungen:“, die eigenen Stimmungen und „Stimmungen kopieren“. Beide
+   Seiten enden unten gleich, daher dieselbe Knopfzeile und dieselben Ränder: Knöpfe und Textboxen schließen bündig. */
 #tuning-paste {
   grid-area: 2 / 2 / 6 / 4;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) minmax(0, 0.45fr);
+  grid-template-rows: minmax(0, 1fr) var(--knopf);
   grid-template-areas: "text text text" "message cancel add";
 }
 #tuning-paste-side {
-  grid-template-rows: auto minmax(0, 1fr) minmax(0, 0.35fr);
+  grid-template-rows: auto minmax(0, 1fr) var(--knopf);
   grid-template-areas:
     "label label label label"
     "own own own own"
     "copy copy copy copy";
 }
-:is(#tuning-paste, #tuning-paste-side) p { margin: 0; }
-#tuning-paste-own-label { grid-area: label; text-align: left; font-size: 0.8em; }
+#tuning-paste-own-label { grid-area: label; text-align: left; }
 #tuning-paste-text::placeholder { color: #777; font-family: sans-serif; }
-:is(#tuning-paste-text, #tuning-editor-text) { color: #eee; }
 #tuning-paste-own { grid-area: own; }
 #tuning-paste-message { grid-area: message; align-self: center; font-size: 0.7em; text-align: left; }
 #tuning-paste-message.error { color: #e88; }
 #tuning-paste-copy { grid-area: copy; }
 #tuning-paste-cancel { grid-area: cancel; }
 #tuning-paste-add { grid-area: add; }
-body.layout-block4 #tuning-paste-copy { --c: var(--st); font-size: inherit; }
-body.layout-block4 :is(#tuning-paste-cancel, #tuning-paste-add) { font-size: 1.1em; }
+body.layout-block4 #tuning-paste-copy { --c: var(--st); }
 body.layout-block4 #tuning-paste-add { --c: var(--save); }
 body.layout-block4 #tuning-paste-cancel { --c: var(--cancel); }
 #tuning-paste-add:disabled { opacity: 0.35; }
-
-/* Z3.11 Prototyp ?anpassfeld=kompakt|dialog: Beschriftungen klein in Türkis über dem Feld, Hinweis linksbündig,
-   Knöpfe nur so hoch wie nötig, die Textboxen bekommen den Platz. */
-:is(.anpassfeld-kompakt, .anpassfeld-dialog) :is(#tuning-editor, #tuning-paste, #tuning-paste-side) {
-  gap: 5px 4%;
-  padding: 2.5% 4%;
-}
-:is(.anpassfeld-kompakt, .anpassfeld-dialog) #tuning-editor .tuning-editor-hint { text-align: left; }
-:is(.anpassfeld-kompakt, .anpassfeld-dialog) #tuning-editor .tuning-editor-name { flex-direction: column; gap: 2px; }
-:is(.anpassfeld-kompakt, .anpassfeld-dialog) :is(#tuning-editor .tuning-editor-name span, #tuning-paste-own-label) {
-  align-self: flex-start;
-  font-size: max(9px, 0.7em);
-  color: var(--st);
-  opacity: 0.85;
-}
-/* Knöpfe und Namensfeld gleich hoch, mindestens 30 px zum Tippen. */
-:is(.anpassfeld-kompakt, .anpassfeld-dialog) :is(#tuning-editor-name, #tuning-editor button, #tuning-paste button,
-  #tuning-paste-side button) {
-  min-height: max(30px, 2.2em);
-  box-sizing: border-box;
-}
-:is(.anpassfeld-kompakt, .anpassfeld-dialog) #tuning-editor-name { padding: 0 0.4em; }
-:is(.anpassfeld-kompakt, .anpassfeld-dialog) :is(#tuning-editor, #tuning-paste, #tuning-paste-side) button {
-  padding: 0.2em 0.3em;
-  font-size: inherit;
-}
-:is(.anpassfeld-kompakt, .anpassfeld-dialog) :is(#tuning-editor-text, #tuning-paste-text, #tuning-paste-own) {
-  font-size: max(10px, 0.8em);
-}
-
-/* kompakt: Hinweis, Name, Abbrechen/Speichern, Meldung, Textbox, „Stimmung kopieren“ in voller Breite. */
-.anpassfeld-kompakt #tuning-editor {
-  grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
-  grid-template-areas:
-    "hint hint hint hint"
-    "name name name name"
-    "cancel cancel save save"
-    "message message message message"
-    "text text text text"
-    "copy copy copy copy";
-}
-.anpassfeld-kompakt #tuning-paste { grid-template-rows: minmax(0, 1fr) auto; }
-.anpassfeld-kompakt #tuning-paste-side { grid-template-rows: auto minmax(0, 1fr) auto; }
-
-/* dialog: oben Hinweis und Name, in der Mitte die Textbox mit „Stimmung kopieren“ daneben, ganz unten Abbrechen und
-   Speichern; im Einfüge-Feld die Knöpfe unten rechts. */
-.anpassfeld-dialog #tuning-editor {
-  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
-  grid-template-areas:
-    "hint hint hint hint"
-    "name name name name"
-    "text text text copy"
-    "message message message message"
-    "cancel cancel save save";
-}
-.anpassfeld-dialog #tuning-paste {
-  grid-template-rows: minmax(0, 1fr) auto auto;
-  grid-template-areas: "text text text" "message message message" ". cancel add";
-}
-.anpassfeld-dialog #tuning-paste-side {
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  grid-template-areas: "label label label label" "own own own own" ". . copy copy";
-}
 
 /* Z3.9, Z3.5: Beim Anpassen und Einfügen ist der Button „Stimmung“ ausgegraut und reagiert nicht. */
 #tuning.locked { opacity: 0.35; pointer-events: none; }

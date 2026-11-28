@@ -34,8 +34,6 @@ document.addEventListener("DOMContentLoaded", init);
 
 function init() {
   setupLayout();
-  // Z3.11: Prototyp ?anpassfeld=<wert> setzt die Klasse anpassfeld-<wert> am <body>.
-  if (options.anpassfeld) document.body.classList.add(`anpassfeld-${options.anpassfeld}`);
   // L10: Im Hochformat wird die App gedreht (Oberkante rechts).
   keepLandscape(window, document);
 
