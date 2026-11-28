@@ -12,7 +12,7 @@ import { createStepRun } from "./steps.js";
 import { setupComputerKeys } from "./computerkeys.js";
 import { undoZoom } from "./zoom.js";
 import { keepLandscape, lockLandscape } from "./orientation.js";
-import { VERSION } from "./version.js";
+import { VERSION, STAND } from "./version.js";
 import { markSelected } from "./selectlist.js";
 import { setupTuningEditor, tuningListEntries, tuningLabel, ADJUST_ENTRY } from "./tuningeditor.js";
 import { setupTuningPaste, PASTE_ENTRY } from "./tuningpaste.js";
@@ -581,7 +581,7 @@ function setupStartOverlay(audioEngine) {
   overlay.textContent = "Tippen zum Starten";
   const version = document.createElement("span");
   version.id = "start-version";
-  version.textContent = VERSION;
+  version.textContent = STAND ? `${VERSION} · ${STAND}` : VERSION;
   overlay.appendChild(version);
   overlay.addEventListener("pointerdown", event => event.preventDefault());
   overlay.addEventListener("pointerup", () => {
