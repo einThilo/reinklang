@@ -52,10 +52,24 @@ self.addEventListener("activate", event => {
     .then(() => self.clients.claim()));
 });
 
+// S21: Fenster, deren Seite aus dem Speicher kam. Ihre weiteren Dateien kommen sofort aus dem Speicher: So wartet
+// ein Start ohne Netz höchstens einmal WAIT_MS, und Seite und Skripte gehören zur selben Fassung.
+const offlineClients = new Set();
+
 self.addEventListener("fetch", event => {
   const request = event.request;
   if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
-  event.respondWith(networkFirst(request));
+  if (request.mode === "navigate") {
+    event.respondWith(networkFirst(request).then(({ response, fromCache }) => {
+      if (fromCache) offlineClients.add(event.resultingClientId);
+      else offlineClients.delete(event.resultingClientId);
+      return response;
+    }));
+  } else if (offlineClients.has(event.clientId)) {
+    event.respondWith(fromCacheFirst(request));
+  } else {
+    event.respondWith(networkFirst(request).then(({ response }) => response));
+  }
 });
 
 // S21: gespeichert und gesucht ohne den Zusatz nach `?`, damit ?diagnose=1 oder ?layout=… dieselbe (neueste)
@@ -66,6 +80,14 @@ function cacheKey(url) {
   return key.href;
 }
 
+async function fromCacheFirst(request) {
+  const cache = await caches.open(CACHE);
+  const cached = await cache.match(cacheKey(request.url));
+  if (cached) return cached;
+  return (await networkFirst(request)).response;
+}
+
+// Liefert `{ response, fromCache }`.
 async function networkFirst(request) {
   const cache = await caches.open(CACHE);
   const key = cacheKey(request.url);
@@ -78,10 +100,11 @@ async function networkFirst(request) {
   try {
     const timeout = new Promise(resolve => setTimeout(() => resolve(null), WAIT_MS));
     const response = await Promise.race([network, timeout]);
-    if (response) return response;
+    if (response) return { response, fromCache: false };
   } catch {
     // ohne Netz: weiter mit der gespeicherten Fassung
   }
   const cached = await cache.match(key);
-  return cached || network;
+  if (cached) return { response: cached, fromCache: true };
+  return { response: await network, fromCache: false };
 }

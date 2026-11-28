@@ -43,8 +43,11 @@ function loadWorker({ fetchImpl, fireTimeout = false, cacheNames = [] }) {
     URL
   };
   vm.runInNewContext(source, context);
-  const respond = url => new Promise(resolve => listeners.fetch({
-    request: { method: "GET", url },
+  // `page`: Seitenanfrage, die das Fenster `client` anlegt; sonst eine Datei des Fensters `client`.
+  const respond = (url, { page = false, client = "" } = {}) => new Promise(resolve => listeners.fetch({
+    request: { method: "GET", url, mode: page ? "navigate" : "cors" },
+    clientId: page ? "" : client,
+    resultingClientId: page ? client : "",
     respondWith: promise => resolve(promise)
   }));
   const activate = () => new Promise(resolve => listeners.activate({ waitUntil: resolve }));
@@ -98,6 +101,24 @@ test("Netz zu langsam und nichts gespeichert: weiter auf das Netz warten", async
   const pending = worker.respond(URL_PAGE);
   setTimeout(() => answer(response("spät")), 5);
   assert.equal((await pending).body, "spät");
+});
+
+test("Seite aus dem Speicher: ihre Dateien sofort aus dem Speicher, ohne Netz-Versuch (S21)", async () => {
+  let calls = 0;
+  const worker = loadWorker({ fetchImpl: () => { calls++; return new Promise(() => {}); }, fireTimeout: true });
+  worker.stored.set(URL_PAGE, response("seite"));
+  worker.stored.set(URL_PAGE + "js/main.js", response("skript"));
+  assert.equal((await worker.respond(URL_PAGE, { page: true, client: "a" })).body, "seite");
+  assert.equal(calls, 1);
+  assert.equal((await worker.respond(URL_PAGE + "js/main.js", { client: "a" })).body, "skript");
+  assert.equal(calls, 1);
+});
+
+test("Seite aus dem Netz: ihre Dateien weiter zuerst aus dem Netz (S21)", async () => {
+  const worker = loadWorker({ fetchImpl: async url => response("neu " + url.split("/").pop()) });
+  worker.stored.set(URL_PAGE + "js/main.js", response("alt"));
+  await worker.respond(URL_PAGE, { page: true, client: "b" });
+  assert.equal((await worker.respond(URL_PAGE + "js/main.js", { client: "b" })).body, "neu main.js");
 });
 
 test("Dateiliste enthält alle Dateien der Seite", () => {
