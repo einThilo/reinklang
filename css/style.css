@@ -440,12 +440,12 @@ body:not(.ready) #app {
   touch-action: none;
 }
 
-/* Z21: Logo und Name mittig über „Tippen zum Starten“. Das Symbol hat einen weißen Grund und wird wie ein
-   App-Symbol mit runden Ecken gezeigt. */
+/* Z21: Logo und Name mittig über „Tippen zum Starten“. Das Symbol hat einen weißen Grund und wird
+   kreisrund ausgeschnitten gezeigt; die Tasten liegen ganz im Kreis. */
 #start-logo {
   width: clamp(64px, 28vmin, 160px);
   height: auto;
-  border-radius: 18%;
+  border-radius: 50%;
   -webkit-user-drag: none;
   pointer-events: none;
 }
