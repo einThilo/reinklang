@@ -854,6 +854,8 @@ body.layout-block4 #app :is(#tuning-editor, #tuning-paste-side) :is(#tuning-edit
   scrollbar-color: #444 transparent;
 }
 :is(#tuning-paste-text, #tuning-editor-text) { color: #eee; }
+/* Z3.12: Kein Fokusrahmen des Browsers (weiß auf Android), wie beim Stimmton. */
+:is(#interval-cents, #tuning-editor-name, #tuning-editor-text, #tuning-paste-text, #tuning-paste-own) { outline: none; }
 
 /* Anpass-Feld (Z3.11): oben „Name“ mit der Meldung rechts daneben, darunter das Namensfeld, dann gleich hoch die
    Textbox mit „Stimmung kopieren“ daneben und Abbrechen und Speichern. Das <label> gibt seine Teile ans Raster. */
@@ -978,6 +980,9 @@ body.layout-block4 #tuning-paste-cancel { --c: var(--cancel); }
 #interval-list .interval.current .interval-deviation { color: #bfeaea; }
 #interval-list .interval.current .interval-detail { color: #bbb; }
 #interval-list .interval.current .interval-root-cents { color: #bfeaea; }
+/* Z3.12: Passt kein Eintrag genau, zeigt eine türkise Linie, zwischen welchen Einträgen der Wert liegt. */
+#interval-list .interval.gap-above { box-shadow: inset 0 3px 0 var(--st); }
+#interval-list .interval.gap-below { box-shadow: inset 0 -3px 0 var(--st); }
 
 /* Laufschrift im gewählten Eintrag: Der umbrochene Name läuft nach oben und zurück. Weg und Dauer setzt
    tuningeditor.js. */

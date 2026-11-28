@@ -12,7 +12,7 @@ import {
   parseTuningValue
 } from "./tuning.js";
 import { addRepeatOnHold } from "./repeat.js";
-import { INTERVALS, nearestIntervalIndex } from "./intervals.js";
+import { INTERVALS } from "./intervals.js";
 import { PASTE_ENTRY, PASTE_LABEL, setupCopyButton } from "./tuningpaste.js";
 
 // Wert des Eintrags „Stimmung anpassen“ in der Stimmungsliste; kein Schlüssel einer Stimmung.
@@ -235,8 +235,9 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, tuningC
     return findTuning(editingKey, state.customTunings);
   }
 
-  // Die Einträge entstehen beim ersten Öffnen. Oben die Namen groß und rechts die Abweichung vom gleichstufigen Ton
-  // des Grads, darunter klein Wert und Cent.
+  // Die Einträge entstehen beim ersten Öffnen, oben die höchsten (Z3.12); `rows` folgt der Reihenfolge von INTERVALS
+  // (aufsteigend). Oben die Namen groß und rechts die Abweichung vom gleichstufigen Ton des Grads, darunter klein Wert
+  // und Cent.
   function buildRows() {
     rows = INTERVALS.map((entry, index) => {
       const row = document.createElement("div");
@@ -262,9 +263,9 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, tuningC
       cents.textContent = `${entry.cents.toFixed(2)} ct`;
       detail.append(value, cents);
       row.append(top, detail);
-      list.appendChild(row);
       return row;
     });
+    list.append(...[...rows].reverse());
   }
 
   // Abweichungen zum gleichstufigen Ton des gewählten Grads.
@@ -301,7 +302,15 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, tuningC
       row.classList.toggle("current", index === current);
       if (wasCurrent && index !== current) stopTicker(row);
       if (!wasCurrent && index === current) startTicker(row);
+      row.classList.remove("gap-above", "gap-below");
     });
+    // Passt kein Eintrag genau, eine türkise Linie zwischen den Nachbarn (Z3.12): über dem nächsttieferen Eintrag,
+    // unter allen Werten am Ende der Liste.
+    if (current === -1) {
+      const lower = lowerNeighborIndex(INTERVALS, tuning.values[selectedDegree - 1]);
+      if (lower >= 0) rows[lower].classList.add("gap-above");
+      else if (lower === -1) rows[0].classList.add("gap-below");
+    }
     centsInput.value = degreeCents(tuning, selectedDegree).toFixed(2);
   }
 
@@ -318,11 +327,18 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, tuningC
     scrollToValue(valueBeforeList);
   }
 
-  // Scrollt die Liste so, dass der Eintrag mit dem nächstliegenden Wert mittig steht.
+  // Scrollt die Liste so, dass der Eintrag mit genau dem Wert mittig steht, sonst die Linie zwischen seinen Nachbarn.
   function scrollToValue(value) {
-    const nearest = nearestIntervalIndex(INTERVALS, value);
-    const row = rows[Math.max(0, nearest)];
-    list.scrollTop = row.offsetTop - (list.clientHeight - row.offsetHeight) / 2;
+    const current = currentIntervalIndex(INTERVALS, value);
+    if (current >= 0) {
+      const row = rows[current];
+      list.scrollTop = row.offsetTop - (list.clientHeight - row.offsetHeight) / 2;
+      return;
+    }
+    const lower = lowerNeighborIndex(INTERVALS, value);
+    if (lower === null) return;
+    const line = lower >= 0 ? rows[lower].offsetTop : rows[0].offsetTop + rows[0].offsetHeight;
+    list.scrollTop = line - list.clientHeight / 2;
   }
 
   function closeList() {
