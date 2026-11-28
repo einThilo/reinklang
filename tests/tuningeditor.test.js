@@ -111,3 +111,14 @@ test("checkEditorLine: Fehler mit Meldung", () => {
   }
   assert.match(checkEditorLine("A | 1\nB | 2").message, /eine Zeile/);
 });
+
+import { lowerNeighborIndex } from "../js/tuningeditor.js";
+
+test("lowerNeighborIndex: der höchste Eintrag unter dem Wert, −1 unter allen, null wenn unlesbar (Z3.12)", () => {
+  const list = [{ value: "100.00", cents: 100 }, { value: "3/2", cents: 1200 * Math.log2(1.5) }, { value: "2/1", cents: 1200 }];
+  assert.equal(lowerNeighborIndex(list, "702.00"), 1);
+  assert.equal(lowerNeighborIndex(list, "701.00"), 0);
+  assert.equal(lowerNeighborIndex(list, "50.00"), -1);
+  assert.equal(lowerNeighborIndex(list, "1200.00"), 1);
+  assert.equal(lowerNeighborIndex(list, "unlesbar"), null);
+});

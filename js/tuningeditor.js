@@ -8,7 +8,8 @@
 import { state, setState, setStates, onStateChange } from "./state.js";
 import {
   TUNINGS, CUSTOM_PREFIX, findTuning, customTuningKey, copyTuning, withDegreeValue, centsToValue, formatCents,
-  isValidTuningName, saveCustomTuning, formatTuningLine, parseTuningLine, stepCents
+  isValidTuningName, saveCustomTuning, formatTuningLine, parseTuningLine, stepCents,
+  parseTuningValue
 } from "./tuning.js";
 import { addRepeatOnHold } from "./repeat.js";
 import { INTERVALS, nearestIntervalIndex } from "./intervals.js";
@@ -70,6 +71,17 @@ export function currentIntervalIndex(intervals, value) {
   const isCents = text => text.includes(".");
   return intervals.findIndex((entry) =>
     isCents(value) ? isCents(entry.value) && Number(entry.value) === Number(value) : entry.value === value);
+}
+
+// Passt kein Eintrag genau, steht in der Liste eine Linie zwischen den beiden Nachbarn des Werts (Z3.12): Stelle des
+// höchsten Eintrags, der tiefer liegt (die Einträge sind aufsteigend sortiert), −1 unter allen, null wenn unlesbar.
+export function lowerNeighborIndex(intervals, value) {
+  const ratio = parseTuningValue(value);
+  if (ratio === null) return null;
+  const cents = 1200 * Math.log2(ratio);
+  let index = -1;
+  intervals.forEach((entry, i) => { if (entry.cents < cents - 1e-6) index = i; });
+  return index;
 }
 
 // Abweichung eines Eintrags vom gleichstufigen Ton des Grads in Cent, mit dem Oktavverhältnis der Stimmung.
