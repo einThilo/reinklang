@@ -1,8 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { unionRect, freeRegion, textPosition, turnPage, clampDrag, TOPICS, TUTORIAL_VARIANTS } from "../js/start.js";
-import { SWITCHES } from "../js/options.js";
+import { unionRect, freeRegion, textPosition, turnPage, clampDrag, TOPICS } from "../js/start.js";
 
 const rect = (left, top, right, bottom) => ({ left, top, right, bottom });
 
@@ -51,8 +50,7 @@ test("clampDrag: an erster und letzter Seite nicht weiter schiebbar", () => {
   assert.equal(clampDrag(50, 2, 6), 50);
 });
 
-test("Themen haben Ziel, Überschrift und Text; Schalter passt zu den Varianten", () => {
+test("Themen haben Ziel, Überschrift und Text", () => {
   assert.equal(TOPICS.length, 6);
   for (const topic of TOPICS) assert.ok(topic.targets.length && topic.title && topic.text);
-  assert.deepEqual(SWITCHES.tutorial, TUTORIAL_VARIANTS);
 });

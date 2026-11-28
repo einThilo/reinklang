@@ -1,8 +1,8 @@
 // Startfläche „Tippen zum Starten“ (S2.2) mit Logo, Name und Tutorial (Z21). Der Browser lässt den Klang erst
 // nach einer Nutzeraktion zu, und bei Berührung zählt erst das Loslassen; der erste Tipp gilt deshalb der Fläche.
 // Das Tutorial öffnet „?“ oben rechts; schließen kann es nur „✕“, ein Tipp sonst lässt den Kreis aufleuchten.
-// Varianten (Prototyp, ?tutorial=…): b Nummern mit Legende, c2/c3 Blättern mit Scheinwerfer, c5 Reihe von Seiten
-// zum Wischen mit Pfeilen. Beschreibung: docs/aufgaben/Z21.md.
+// Es ist eine Reihe von Seiten, je Bereich eine mit Scheinwerfer und Text daneben; man blättert mit Wischen oder
+// den runden Pfeilen links und rechts. Beschreibung: docs/aufgaben/Z21.md.
 
 // Die Bereiche in der Reihenfolge des Tutorials. `targets` sind Selektoren der App; mehrere ergeben einen
 // gemeinsamen Rahmen.
@@ -28,10 +28,10 @@ export const TOPICS = [
   {
     targets: ["#btn-sustain", "#btn-release"],
     title: "Sustain und Release",
-    text: "Tippst du kurz auf Sustain, kannst du einzelne Töne dauerhaft halten: Halte dabei die Tasten gedrückt, " +
-      "die weiterklingen sollen. Ohne gedrückte Tasten schaltet der Tipp Sustain fest ein, dann werden alle " +
-      "folgenden Töne gehalten, bis du noch einmal tippst. Release beendet gehaltene Töne. Hältst du Sustain " +
-      "gedrückt und spielst dabei, wirkt es wie das Pedal am Klavier.",
+    text: "Hältst du gerade eine Klaviertaste und tippst kurz auf Sustain, wird diese dauerhaft gehalten. Ohne " +
+      "gedrückte Klaviertasten schaltet der Tipp Sustain fest ein, dann werden alle folgenden Töne gehalten, bis " +
+      "du sie noch einmal tippst. Release beendet alle gehaltenen Töne. Hältst du Sustain gedrückt und spielst " +
+      "dabei, verhält es sich wie ein Pedal am Klavier.",
   },
   {
     targets: ["#tuning"],
@@ -46,23 +46,12 @@ export const TOPICS = [
   },
 ];
 
-export const TUTORIAL_VARIANTS = ["b", "c2", "c3", "c5"];
-
-// Einstellungen der Blätter-Varianten: Schriftgröße, Lage des Texts („beside“ neben dem Bereich, „center“ mittig
-// im größten freien Teil), Art der Pfeile („strips“ groß am Rand, „round“ rund mittig, „corners“ unten in den
-// Ecken), Seitenzahl unter dem Text („text“) oder unten mittig („bottom“), Reihe zum Wischen.
-const PAGED = {
-  c2: { font: 16, place: "center", arrows: "round", count: "text", row: false },
-  c3: { font: 14, place: "beside", arrows: "corners", count: "bottom", row: false },
-  c5: { font: 16, place: "beside", arrows: "strips", count: "bottom", row: true },
-};
-
-const STRIP_SHARE = 0.1; // Breite der großen Pfeile am Rand
-const ROUND_PX = 64; // Durchmesser der runden Pfeile (c2), 12 px vom Rand
-const CORNER_PX = 64; // Höhe des Streifens unten für Ecken-Pfeile (c3) und Seitenzahl
+const FONT = 16; // Schriftgröße des Texts
+const LINE_EM = 26; // bevorzugte Zeilenlänge in Schriftgrößen; reicht die Höhe nicht, wird die Zeile länger
+const ROUND_PX = 64; // Durchmesser der runden Pfeile, 12 px vom Rand
+const BOTTOM_PX = 64; // Höhe des Streifens unten für die Seitenzahl
 const MIN_FONT = 11; // so weit schrumpft der Text, wenn er sonst nicht in den freien Teil passt
 const SWIPE_PX = 40; // ab dieser Strecke ist eine Bewegung Wischen, kein Tipp
-const NUDGE_PX = 60; // c5: so weit rutscht die Reihe beim Öffnen nach links und federt zurück
 const GAP = 12;
 
 // Kleinstes Rechteck um alle Rechtecke ({left, top, right, bottom}); null bei keinem.
@@ -181,10 +170,7 @@ function arrowButton(action, symbol, className, disabled) {
   return button;
 }
 
-export function setupStartOverlay(audioEngine, { version, variant }) {
-  const tutorialVariant = TUTORIAL_VARIANTS.includes(variant) ? variant : "b";
-  const paged = PAGED[tutorialVariant] ?? null;
-
+export function setupStartOverlay(audioEngine, { version }) {
   const overlay = element("div");
   overlay.id = "start-overlay";
   const logo = element("img");
@@ -208,26 +194,17 @@ export function setupStartOverlay(audioEngine, { version, variant }) {
   let open = false;
   let page = 0;
   let pageCount = TOPICS.length;
-  let track = null; // c5: die Reihe der Seiten
-  let swipe = null; // c5: {id, x} beim Wischen
-  let nudgeTimer = null;
+  let track = null; // die Reihe der Seiten
+  let swipe = null; // {id, x} beim Wischen
 
-  function view() {
-    return { width: window.innerWidth, height: window.innerHeight };
-  }
-
-  // Wo bei den Blätter-Varianten Text stehen darf: ohne die Pfeile, die Seitenzahl unten und den Kreis oben
-  // rechts.
+  // Wo Text stehen darf: ohne die Pfeile links und rechts, die Seitenzahl unten und den Kreis oben rechts.
   function usableRect() {
-    const { width, height } = view();
-    const side = paged.arrows === "strips" ? Math.round(width * STRIP_SHARE)
-      : paged.arrows === "round" ? 12 + ROUND_PX + GAP : GAP;
-    const bottom = paged.count === "bottom" || paged.arrows === "corners" ? height - CORNER_PX : height - GAP;
-    return { left: side, top: GAP, right: width - Math.max(side, 62), bottom };
+    const side = 12 + ROUND_PX + GAP;
+    return { left: side, top: GAP, right: window.innerWidth - side, bottom: window.innerHeight - BOTTOM_PX };
   }
 
   // Scheinwerfer und Text einer Seite in `parent`.
-  function renderPage(parent, topic, withCount) {
+  function renderPage(parent, topic) {
     const pad = 4;
     const spot = { left: topic.rect.left - pad, top: topic.rect.top - pad,
       right: topic.rect.right + pad, bottom: topic.rect.bottom + pad };
@@ -235,26 +212,28 @@ export function setupStartOverlay(audioEngine, { version, variant }) {
     const { side, rect: region } = freeRegion(spot, usableRect());
     const text = topicText(topic, "p");
     text.classList.add("free");
-    if (withCount) text.appendChild(element("div", "tut-count", `${page + 1}/${pageCount}`));
     parent.appendChild(text);
-    // Schrift verkleinern, bis der Text in den freien Teil passt, damit er weder Rahmen noch Knöpfe überdeckt.
+    // Passt der Text nicht in die Höhe des freien Teils, zuerst die ganze Breite nutzen, dann die Schrift
+    // verkleinern, damit er weder Rahmen noch Knöpfe überdeckt.
     const room = region.bottom - region.top - 2 * GAP;
+    const full = Math.max(120, region.right - region.left - 2 * GAP);
     let width = 0;
-    for (let font = paged.font; font >= MIN_FONT; font -= 0.5) {
-      width = Math.max(120, Math.min(font * 26, region.right - region.left - 2 * GAP));
+    fit: for (let font = FONT; font >= MIN_FONT; font -= 0.5) {
       text.style.fontSize = font + "px";
-      text.style.width = width + "px";
-      if (text.offsetHeight <= room) break;
+      for (const candidate of [Math.min(font * LINE_EM, full), full]) {
+        width = candidate;
+        text.style.width = width + "px";
+        if (text.offsetHeight <= room) break fit;
+      }
     }
-    const placed = textPosition(side, region, spot, { width, height: text.offsetHeight }, paged.place);
+    const placed = textPosition(side, region, spot, { width, height: text.offsetHeight }, "beside");
     text.style.left = placed.left + "px";
     text.style.top = placed.top + "px";
   }
 
   function addArrows() {
-    const kind = `tut-arrow ${paged.arrows}`;
-    layer.append(arrowButton("prev", "‹", kind + " prev", page === 0),
-      arrowButton("next", "›", kind + " next", page === pageCount - 1));
+    layer.append(arrowButton("prev", "‹", "tut-arrow prev", page === 0),
+      arrowButton("next", "›", "tut-arrow next", page === pageCount - 1));
   }
 
   function moveTrack(offset = 0) {
@@ -271,53 +250,19 @@ export function setupStartOverlay(audioEngine, { version, variant }) {
 
   function render() {
     layer.replaceChildren();
-    layer.className = `tut-${tutorialVariant}` + (paged ? " tut-paged" : "");
-    track = null;
     const topics = measureTopics();
     pageCount = topics.length;
     page = turnPage(page, 0, pageCount);
-
-    if (tutorialVariant === "b") {
-      topics.forEach((topic, i) => {
-        addFrame(layer, topic.rect);
-        const number = element("div", "tut-num", String(i + 1));
-        number.style.left = topic.rect.left + 4 + "px";
-        number.style.top = topic.rect.top + 4 + "px";
-        layer.appendChild(number);
-      });
-      const legend = element("ol", "tut-legend");
-      for (const topic of topics) {
-        const item = element("li");
-        item.append(element("b", "", topic.title), element("span", "", " " + topic.text));
-        legend.appendChild(item);
-      }
-      // Über der Hauptklaviatur, unter ihrer Nummer; ohne Klaviatur in der unteren Hälfte.
-      const { width, height } = view();
-      const keys = topics.find(topic => topic.targets.includes("#keyboard"))?.rect ??
-        { left: 0, top: height / 2, right: width, bottom: height };
-      setRect(legend, { left: keys.left + 8, top: keys.top + 38, right: keys.right - 8, bottom: keys.bottom - 8 });
-      layer.appendChild(legend);
-      // Verlauf unten, solange noch etwas folgt.
-      const markMore = () => legend.classList.toggle("more",
-        legend.scrollTop + legend.clientHeight < legend.scrollHeight - 2);
-      legend.addEventListener("scroll", markMore);
-      markMore();
-    } else if (paged && !paged.row) {
-      renderPage(layer, topics[page], paged.count === "text");
-      if (paged.count === "bottom") layer.appendChild(element("div", "tut-count bottom", `${page + 1}/${pageCount}`));
-      addArrows();
-    } else if (paged) {
-      track = element("div", "tut-track");
-      layer.appendChild(track);
-      topics.forEach(topic => {
-        const sheet = element("div", "tut-sheet");
-        track.appendChild(sheet);
-        renderPage(sheet, topic, false);
-      });
-      layer.appendChild(element("div", "tut-count bottom"));
-      addArrows();
-      updateRow();
+    track = element("div", "tut-track");
+    layer.appendChild(track);
+    for (const topic of topics) {
+      const sheet = element("div", "tut-sheet");
+      track.appendChild(sheet);
+      renderPage(sheet, topic);
     }
+    layer.appendChild(element("div", "tut-count"));
+    addArrows();
+    updateRow();
   }
 
   function setOpen(value) {
@@ -325,22 +270,8 @@ export function setupStartOverlay(audioEngine, { version, variant }) {
     page = 0;
     overlay.classList.toggle("tutorial-open", open);
     help.textContent = open ? "✕" : "?";
-    clearTimeout(nudgeTimer);
-    if (open) {
-      render();
-      if (track) nudge();
-    } else layer.replaceChildren();
-  }
-
-  // c5: Die Reihe rutscht kurz nach links und federt zurück, damit man sieht, dass man wischen kann.
-  function nudge() {
-    nudgeTimer = setTimeout(() => {
-      if (!track || swipe) return;
-      moveTrack(-NUDGE_PX);
-      nudgeTimer = setTimeout(() => {
-        if (track && !swipe) moveTrack();
-      }, 350);
-    }, 400);
+    if (open) render();
+    else layer.replaceChildren();
   }
 
   function flashHelp() {
@@ -351,14 +282,12 @@ export function setupStartOverlay(audioEngine, { version, variant }) {
 
   function turn(delta) {
     page = turnPage(page, delta, pageCount);
-    if (track) updateRow();
-    else render();
+    updateRow();
   }
 
   overlay.addEventListener("pointerdown", event => {
     event.preventDefault();
     if (open && track && !swipe) {
-      clearTimeout(nudgeTimer);
       swipe = { id: event.pointerId, x: event.clientX };
       track.classList.add("dragging");
     }

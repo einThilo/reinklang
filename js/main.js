@@ -105,7 +105,6 @@ function init() {
 
   setupStartOverlay(audioEngine, {
     version: STAND ? `${VERSION} · ${STAND}` : VERSION,
-    variant: options.tutorial,
   });
   // S20: erst jetzt die App zeigen (in style.css bis dahin unsichtbar).
   document.body.classList.add("ready");
