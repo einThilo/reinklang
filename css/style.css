@@ -898,6 +898,69 @@ body.layout-block4 #tuning-paste-add { --c: var(--save); }
 body.layout-block4 #tuning-paste-cancel { --c: var(--cancel); }
 #tuning-paste-add:disabled { opacity: 0.35; }
 
+/* Z3.11 Prototyp ?anpassfeld=kompakt|dialog: Beschriftungen klein in Türkis über dem Feld, Hinweis linksbündig,
+   Knöpfe nur so hoch wie nötig, die Textboxen bekommen den Platz. */
+:is(.anpassfeld-kompakt, .anpassfeld-dialog) :is(#tuning-editor, #tuning-paste, #tuning-paste-side) {
+  gap: 5px 4%;
+  padding: 2.5% 4%;
+}
+:is(.anpassfeld-kompakt, .anpassfeld-dialog) #tuning-editor .tuning-editor-hint { text-align: left; }
+:is(.anpassfeld-kompakt, .anpassfeld-dialog) #tuning-editor .tuning-editor-name { flex-direction: column; gap: 2px; }
+:is(.anpassfeld-kompakt, .anpassfeld-dialog) :is(#tuning-editor .tuning-editor-name span, #tuning-paste-own-label) {
+  align-self: flex-start;
+  font-size: max(9px, 0.7em);
+  color: var(--st);
+  opacity: 0.85;
+}
+/* Knöpfe und Namensfeld gleich hoch, mindestens 30 px zum Tippen. */
+:is(.anpassfeld-kompakt, .anpassfeld-dialog) :is(#tuning-editor-name, #tuning-editor button, #tuning-paste button,
+  #tuning-paste-side button) {
+  min-height: max(30px, 2.2em);
+  box-sizing: border-box;
+}
+:is(.anpassfeld-kompakt, .anpassfeld-dialog) #tuning-editor-name { padding: 0 0.4em; }
+:is(.anpassfeld-kompakt, .anpassfeld-dialog) :is(#tuning-editor, #tuning-paste, #tuning-paste-side) button {
+  padding: 0.2em 0.3em;
+  font-size: inherit;
+}
+:is(.anpassfeld-kompakt, .anpassfeld-dialog) :is(#tuning-editor-text, #tuning-paste-text, #tuning-paste-own) {
+  font-size: max(10px, 0.8em);
+}
+
+/* kompakt: Hinweis, Name, Abbrechen/Speichern, Meldung, Textbox, „Stimmung kopieren“ in voller Breite. */
+.anpassfeld-kompakt #tuning-editor {
+  grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "hint hint hint hint"
+    "name name name name"
+    "cancel cancel save save"
+    "message message message message"
+    "text text text text"
+    "copy copy copy copy";
+}
+.anpassfeld-kompakt #tuning-paste { grid-template-rows: minmax(0, 1fr) auto; }
+.anpassfeld-kompakt #tuning-paste-side { grid-template-rows: auto minmax(0, 1fr) auto; }
+
+/* dialog: oben Hinweis und Name, in der Mitte die Textbox mit „Stimmung kopieren“ daneben, ganz unten Abbrechen und
+   Speichern; im Einfüge-Feld die Knöpfe unten rechts. */
+.anpassfeld-dialog #tuning-editor {
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "hint hint hint hint"
+    "name name name name"
+    "text text text copy"
+    "message message message message"
+    "cancel cancel save save";
+}
+.anpassfeld-dialog #tuning-paste {
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  grid-template-areas: "text text text" "message message message" ". cancel add";
+}
+.anpassfeld-dialog #tuning-paste-side {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "label label label label" "own own own own" ". . copy copy";
+}
+
 /* Z3.9, Z3.5: Beim Anpassen und Einfügen ist der Button „Stimmung“ ausgegraut und reagiert nicht. */
 #tuning.locked { opacity: 0.35; pointer-events: none; }
 
