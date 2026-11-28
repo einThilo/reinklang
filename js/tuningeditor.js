@@ -66,11 +66,12 @@ export function degreeCents(tuning, degree) {
 }
 
 // Stelle des Eintrags mit genau diesem Wert, sonst −1. Er wird hervorgehoben; nach einer freien Eingabe wie
-// `386.31` also keiner. Cent-Werte zählen als Zahl (`300.0` ist `300.00`), Verhältnisse als Text.
+// `386.31` also keiner. Cent-Werte zählen als Zahl (`300.0` ist `300.00`) und passen auch zu einem Verhältnis genau
+// dieser Tonhöhe (`1200.00` zu 2/1, Z3.12), Verhältnisse zählen als Text.
 export function currentIntervalIndex(intervals, value) {
   const isCents = text => text.includes(".");
   return intervals.findIndex((entry) =>
-    isCents(value) ? isCents(entry.value) && Number(entry.value) === Number(value) : entry.value === value);
+    isCents(value) ? Math.abs(entry.cents - Number(value)) < 1e-6 : entry.value === value);
 }
 
 // Passt kein Eintrag genau, steht in der Liste eine Linie zwischen den beiden Nachbarn des Werts (Z3.12): Stelle des

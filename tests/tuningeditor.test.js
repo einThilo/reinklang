@@ -58,6 +58,8 @@ test("currentIntervalIndex: nur ein Eintrag mit genau dem Wert, Cent-Werte als Z
   assert.equal(currentIntervalIndex(INTERVALS, "386.31"), -1);
   assert.equal(currentIntervalIndex(INTERVALS, "12/8"), -1);
   assert.equal(INTERVALS[currentIntervalIndex(INTERVALS, "150.0")].value, "150.00");
+  // Z3.12: Die Oktave 2/1 trägt die EDO-Stufen 1200.00 mit; deren Cent-Wert passt (1200 ct war die Linie darunter).
+  assert.equal(INTERVALS[currentIntervalIndex(INTERVALS, "1200.00")].value, "2/1");
 });
 
 test("intervalDeviation: Abweichung vom gleichstufigen Ton des Grads", () => {
