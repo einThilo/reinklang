@@ -6,6 +6,7 @@ import { AudioEngine } from "./audio.js";
 import { SynthController, connectAutoRoot } from "./player.js";
 import { state, setState, setStates, onStateChange, LIMITS } from "./state.js";
 import { readOptions } from "./options.js";
+import { addRepeatOnHold, SLOW_REPEAT_MS } from "./repeat.js";
 import { keepScreenAwake } from "./wakelock.js";
 import { isInstalledApp } from "./installed.js";
 import { createStepRun } from "./steps.js";
@@ -516,28 +517,6 @@ function setupPitch() {
 
   onStateChange(["a4Frequency"], updatePitchInput);
   updatePitchInput();
-}
-
-// Abstand der Wiederholungen beim Halten: Stimmton schnell (W2), Klaviatur und Transposition langsamer (Z19).
-const FAST_REPEAT_MS = 60;
-const SLOW_REPEAT_MS = 150;
-
-// Ruft `action` beim Drücken sofort auf und wiederholt sie nach 0,4 s alle `intervalMs`,
-// solange der Button gedrückt bleibt.
-function addRepeatOnHold(button, action, intervalMs = FAST_REPEAT_MS) {
-  let delayTimer = null;
-  let repeatTimer = null;
-  const stop = () => {
-    clearTimeout(delayTimer);
-    clearInterval(repeatTimer);
-  };
-  button.addEventListener("pointerdown", event => {
-    event.preventDefault();
-    stop();
-    action();
-    delayTimer = setTimeout(() => { repeatTimer = setInterval(action, intervalMs); }, 400);
-  });
-  ["pointerup", "pointercancel", "pointerleave"].forEach(type => button.addEventListener(type, stop));
 }
 
 // Transposition: Anzeige und Buttons.
