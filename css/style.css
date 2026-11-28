@@ -921,10 +921,12 @@ body.layout-block4 #tuning-paste-cancel { --c: var(--cancel); }
   overscroll-behavior: contain;
   touch-action: pan-x pan-y;
   -webkit-overflow-scrolling: touch;
-  background: #1c1d20;
+  background: #141517;
   box-shadow: inset 0 0 0 1px #000;
   color: #ddd;
   font-size: clamp(12px, 3.6vmin, 18px);
+  scrollbar-width: thin;
+  scrollbar-color: #444 transparent;
 }
 #interval-list[hidden], #interval-strip[hidden] { display: none; }
 #interval-list .interval {
@@ -960,40 +962,106 @@ body.layout-block4 #tuning-paste-cancel { --c: var(--cancel); }
   85%, 100% { transform: translateY(var(--ticker-distance)); }
 }
 
+/* Streifen (Z3.12): dunkel wie das Anpass-Feld. Oben ✕ (rot) und ✓ (grün) als einzelne Knöpfe, darunter „Grad n“
+   klein in Türkis und ein Block wie beim Stimmton: ▲, das Cent-Feld mit „ct“ darin, ▼; außen abgerundet, 1 px Fugen. */
 #interval-strip {
+  --rand: max(6px, 1.6vmin);
+  --knopf: max(30px, 2.4em);
+  --zahl: max(34px, 2.4em);
   grid-area: 1 / 6 / 6 / 8;
   z-index: 6;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 6px;
-  padding: 6px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(var(--knopf), 1fr) auto minmax(var(--knopf), 1fr) var(--zahl) minmax(var(--knopf), 1fr);
+  grid-template-areas: "close accept" "degree degree" "up up" "cents cents" "down down";
+  gap: var(--rand);
+  padding: var(--rand);
   box-sizing: border-box;
-  background: #3a3c40;
-  color: #bbb;
+  background: #141517;
+  box-shadow: inset 0 0 0 1px #000;
+  color: #ccc;
   font-size: clamp(11px, 3vmin, 16px);
   text-align: center;
 }
-#interval-strip .interval-buttons { flex: 1 1 auto; display: flex; gap: 6px; }
-body.layout-block4 #interval-strip .interval-buttons button {
-  flex: 1 1 0;
-  font-size: 2em;
-  background: #4a4d52;
+#interval-close { grid-area: close; }
+#interval-accept { grid-area: accept; }
+#interval-up { grid-area: up; }
+#interval-down { grid-area: down; }
+#interval-degree {
+  grid-area: degree;
+  justify-self: start;
+  align-self: end;
+  font-size: max(10px, 0.85em);
+  color: var(--st);
+  opacity: 0.9;
 }
-body.layout-block4 #interval-close { --c: #ddd; }
-body.layout-block4 #interval-accept { --c: var(--st); }
+body.layout-block4 :is(#interval-close, #interval-accept) { font-size: 1.6em; border-radius: var(--rund); }
+body.layout-block4 #interval-close { --c: var(--cancel); }
+body.layout-block4 #interval-accept { --c: var(--save); }
+body.layout-block4 :is(#interval-up, #interval-down) { --c: var(--st); font-size: 1.2em; }
+body.layout-block4 #interval-up { border-radius: var(--rund) var(--rund) 0 0; }
+body.layout-block4 #interval-down { border-radius: 0 0 var(--rund) var(--rund); }
+/* Fugen im Block: Cent-Feld und ▼ liegen 1 px über dem Rand des Knopfs darüber, die Linie ist 1 px. */
+#interval-strip :is(#interval-cents, #interval-down, .interval-unit) { margin-top: calc(-1 * var(--rand) - 1px); }
 #interval-cents {
+  grid-area: cents;
   box-sizing: border-box;
   width: 100%;
-  padding: 0.3em;
+  height: calc(100% + var(--rand) + 1px);
+  padding: 0 0 0 14%;
   border: 0;
+  border-radius: 0;
   background: #1b2d2d;
   box-shadow: inset 0 0 0 1px #000, inset 0 0 0 3px #27b3b366;
   color: var(--st, #27b3b3);
-  font: bold 1.1em sans-serif;
-  text-align: center;
+  font: bold 1.2em sans-serif;
+  text-align: left;
   -moz-appearance: textfield;
 }
 #interval-cents::-webkit-inner-spin-button,
 #interval-cents::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-#interval-strip .interval-unit { margin-bottom: 25%; }
+/* „ct“ klein im Feld rechts, wie „Hz“ beim Stimmton; nimmt keine Berührung an. */
+#interval-strip .interval-unit {
+  grid-area: cents;
+  align-self: center;
+  justify-self: end;
+  margin-right: 12%;
+  color: #53a0a0;
+  font-size: 0.85em;
+  pointer-events: none;
+}
+
+/* Prototyp ?grad= (Z3.12): kopf = Überschrift über ✕ und ✓; imfeld = klein oben links im Cent-Feld; liste = feste
+   Kopfzeile oben in der Liste (tuningeditor.js hängt sie dorthin). */
+.grad-kopf #interval-strip {
+  grid-template-rows: auto minmax(var(--knopf), 1fr) minmax(var(--knopf), 1fr) var(--zahl) minmax(var(--knopf), 1fr);
+  grid-template-areas: "degree degree" "close accept" "up up" "cents cents" "down down";
+}
+.grad-kopf #interval-degree { justify-self: center; font-size: 1.1em; font-weight: bold; }
+:is(.grad-imfeld, .grad-liste) #interval-strip {
+  grid-template-rows: minmax(var(--knopf), 1fr) minmax(var(--knopf), 1fr) var(--zahl) minmax(var(--knopf), 1fr);
+  grid-template-areas: "close accept" "up up" "cents cents" "down down";
+}
+.grad-imfeld #interval-strip { --zahl: max(44px, 3.2em); }
+.grad-imfeld #interval-degree {
+  grid-area: cents;
+  align-self: start;
+  margin: calc(0.35em - var(--rand) - 1px) 0 0 0.6em;
+  font-size: max(9px, 0.7em);
+  pointer-events: none;
+  z-index: 1;
+}
+.grad-imfeld #interval-cents { padding-top: 0.6em; }
+.grad-liste #interval-list > #interval-degree {
+  display: block;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0.3em 0.7em;
+  background: #141517;
+  border-bottom: 1px solid #2c2e32;
+  color: var(--st);
+  opacity: 1;
+  font-size: 0.8em;
+  font-weight: bold;
+}

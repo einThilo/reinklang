@@ -8,8 +8,9 @@
 import { state, setState, setStates, onStateChange } from "./state.js";
 import {
   TUNINGS, CUSTOM_PREFIX, findTuning, customTuningKey, copyTuning, withDegreeValue, centsToValue, formatCents,
-  isValidTuningName, saveCustomTuning, formatTuningLine, parseTuningLine
+  isValidTuningName, saveCustomTuning, formatTuningLine, parseTuningLine, stepCents
 } from "./tuning.js";
+import { addRepeatOnHold } from "./repeat.js";
 import { INTERVALS, nearestIntervalIndex } from "./intervals.js";
 import { PASTE_ENTRY, PASTE_LABEL, setupCopyButton } from "./tuningpaste.js";
 
@@ -215,6 +216,8 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, tuningC
   // --- Intervall-Liste ---
   const degreeLabel = strip.querySelector("#interval-degree");
   const centsInput = strip.querySelector("#interval-cents");
+  // Prototyp ?grad=liste (Z3.12): „Grad n“ als feste Kopfzeile oben in der Liste statt im Streifen.
+  if (document.body.classList.contains("grad-liste")) list.prepend(degreeLabel);
   let rows = null;
   const tapGuard = createTapGuard();
 
@@ -338,6 +341,13 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, tuningC
     if (selectedDegree !== null) applyValue(valueBeforeList);
     closeList();
   });
+
+  // ▲/▼ (Z3.12): auf die nächste ganze Cent-Zahl, Halten wiederholt wie beim Stimmton.
+  for (const [id, direction] of [["#interval-up", 1], ["#interval-down", -1]]) {
+    addRepeatOnHold(strip.querySelector(id), () => {
+      if (selectedDegree !== null) applyValue(stepCents(degreeCents(currentTuning(), selectedDegree), direction));
+    });
+  }
 
   // Das Cent-Feld übernimmt beim Abschicken (Enter oder Tipp außerhalb), wie der Stimmton; begrenzt auf 0–1200.
   centsInput.addEventListener("change", () => {

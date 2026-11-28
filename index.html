@@ -88,17 +88,17 @@
     <textarea id="tuning-paste-own" readonly rows="3" spellcheck="false" aria-labelledby="tuning-paste-own-label"></textarea>
     <button id="tuning-paste-copy" type="button">Stimmungen kopieren</button>
   </div>
-  <!-- Z3.4: Intervall-Liste für den gewählten Grad, überdeckt Harmonieklaviatur, Instrument, Stimmung und das
-       Anpass-Feld; rechts ein ausgegrauter Streifen mit ✕, ✓ und dem Cent-Feld. Die Einträge setzt tuningeditor.js. -->
+  <!-- Z3.4, Z3.12: Intervall-Liste für den gewählten Grad, überdeckt Harmonieklaviatur, Instrument, Stimmung und das
+       Anpass-Feld; rechts ein Streifen mit ✕, ✓, „Grad n“ und dem Cent-Feld mit ▲/▼. Die Einträge setzt tuningeditor.js. -->
   <div id="interval-list" hidden></div>
   <div id="interval-strip" hidden>
-    <div class="interval-buttons">
-      <button id="interval-close" type="button" title="Änderung zurücknehmen">✕</button>
-      <button id="interval-accept" type="button" title="Änderung übernehmen">✓</button>
-    </div>
     <span id="interval-degree"></span>
+    <button id="interval-close" type="button" title="Änderung zurücknehmen">✕</button>
+    <button id="interval-accept" type="button" title="Änderung übernehmen">✓</button>
+    <button id="interval-up" type="button" title="+1 ct">▲</button>
     <input type="number" id="interval-cents" step="0.01" aria-label="Cent">
     <span class="interval-unit">ct</span>
+    <button id="interval-down" type="button" title="−1 ct">▼</button>
   </div>
 
   <div id="keyboard"></div>
