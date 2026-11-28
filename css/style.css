@@ -487,6 +487,10 @@ body:not(.ready) #app {
 
 /* Im Tutorial verschwinden Logo, Name, Aufforderung und Version. Der Scheinwerfer verdunkelt alles außer dem
    erklärten Bereich, der Text steht frei daneben. */
+#start-overlay.tutorial-open {
+  background: transparent;
+}
+
 #start-overlay.tutorial-open > :is(#start-logo, #start-name, #start-prompt, #start-version) {
   display: none;
 }
