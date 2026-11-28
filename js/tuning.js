@@ -103,6 +103,39 @@ export function adjustedCopy(tuning) {
   return { name, values: [...tuning.values], ratios: [...tuning.ratios] };
 }
 
+// Prüft einen eingefügten Text (Z3.5). Ergebnis: `{ ok, message, tunings }`. Leere Zeilen zählen nicht, die
+// Zeilennummer in der Meldung zählt sie aber mit; bei mehreren Fehlern nennt die Meldung nur den ersten.
+export function checkTuningText(text) {
+  const tunings = [];
+  const lines = text.split(/\r?\n/);
+  for (let index = 0; index < lines.length; index++) {
+    if (lines[index].trim() === "") continue;
+    const tuning = parseTuningLine(lines[index]);
+    if (tuning.error) return { ok: false, message: `Zeile ${index + 1}: ${tuning.error}`, tunings: [] };
+    tunings.push(tuning);
+  }
+  if (tunings.length === 0) return { ok: false, message: "Eine Zeile je Stimmung: Name | 12 Werte", tunings };
+  const count = tunings.length === 1 ? "1 Stimmung" : `${tunings.length} Stimmungen`;
+  return { ok: true, message: `${count} erkannt`, tunings };
+}
+
+// Fügt Stimmungen in die eigenen ein (Z3.5) und gibt `{ customTunings, keys }` zurück, `keys` in der Reihenfolge
+// der Liste. Die eingefügten stehen oben, in ihrer Reihenfolge; eine eigene gleichen Namens wird überschrieben.
+// Heißt eine wie eine fest hinterlegte, kommt sie als „Name (angepasst)“ hinzu. Bei doppeltem Namen gilt die letzte,
+// an ihrer Stelle.
+export function addCustomTunings(customTunings, tunings) {
+  const builtInNames = new Set(Object.values(TUNINGS).map((tuning) => tuning.name));
+  const added = new Map();
+  for (const tuning of [...tunings].reverse()) {
+    const name = builtInNames.has(tuning.name) ? adjustedCopy(tuning).name : tuning.name;
+    const key = customTuningKey(name);
+    if (!added.has(key)) added.set(key, { name, values: [...tuning.values], ratios: [...tuning.ratios] });
+  }
+  const keys = [...added.keys()].reverse();
+  const rest = Object.entries(customTunings).filter(([key]) => !added.has(key));
+  return { customTunings: Object.fromEntries([...keys.map((key) => [key, added.get(key)]), ...rest]), keys };
+}
+
 // Neue Stimmung, in der Grad `degree` (1 bis 11) den Wert `value` (Text wie in einer Zeile) hat.
 // Grad 0 ist immer 1, Grad 12 (Oktave) wird hier nicht geändert.
 export function withDegreeValue(tuning, degree, value) {

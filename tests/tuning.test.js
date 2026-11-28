@@ -332,3 +332,64 @@ test("customTuningsText: eine Zeile je eigener Stimmung, wieder lesbar", () => {
   assert.deepEqual(parsed[1].values, TUNINGS.thilo.values);
   assert.equal(customTuningsText({}), "");
 });
+
+import { checkTuningText, addCustomTunings } from "../js/tuning.js";
+
+test("checkTuningText: zählt Stimmungen, leere Zeilen zählen nicht", () => {
+  const text = "A | " + TUNINGS.thilo.values.join(" ") + "\n\n  \nB | " + TUNINGS.equal.values.join(" ") + "\n";
+  const result = checkTuningText(text);
+  assert.equal(result.ok, true);
+  assert.equal(result.message, "2 Stimmungen erkannt");
+  assert.deepEqual(result.tunings.map((tuning) => tuning.name), ["A", "B"]);
+  assert.equal(checkTuningText(formatTuningLine(TUNINGS.thilo)).message, "1 Stimmung erkannt");
+});
+
+test("checkTuningText: leerer Text und erste fehlerhafte Zeile mit Nummer, leere Zeilen mitgezählt", () => {
+  assert.equal(checkTuningText("").ok, false);
+  assert.equal(checkTuningText(" \n ").ok, false);
+  const line = formatTuningLine(TUNINGS.thilo);
+  const result = checkTuningText(`${line}\n\n${line}\na|b | 1 2\nkaputt`);
+  assert.equal(result.ok, false);
+  assert.match(result.message, /^Zeile 4: /);
+  assert.deepEqual(result.tunings, []);
+});
+
+test("checkTuningText: liest den Text von „Stimmungen kopieren“", () => {
+  const own = saveCustomTuning(saveCustomTuning({}, TUNINGS.thilo, "A"), TUNINGS.equal, "B");
+  const result = checkTuningText(customTuningsText(own));
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.tunings.map((tuning) => tuning.name), ["B", "A"]);
+});
+
+test("addCustomTunings: oben in Textreihenfolge, gleicher eigener Name überschreibt", () => {
+  const own = saveCustomTuning(saveCustomTuning({}, TUNINGS.thilo, "X"), TUNINGS.thilo, "A");
+  const { tunings } = checkTuningText(`A | ${TUNINGS.equal.values.join(" ")}\nC | ${TUNINGS.just7Tri.values.join(" ")}`);
+  const result = addCustomTunings(own, tunings);
+  assert.deepEqual(Object.keys(result.customTunings), ["own:A", "own:C", "own:X"]);
+  assert.deepEqual(result.keys, ["own:A", "own:C"]);
+  assert.deepEqual(result.customTunings["own:A"].values, TUNINGS.equal.values);
+  assert.deepEqual(own["own:A"].values, TUNINGS.thilo.values, "die alte Liste bleibt unverändert");
+});
+
+test("addCustomTunings: Name einer fest hinterlegten wird „Name (angepasst)“, gekürzt auf 40 Zeichen", () => {
+  const own = saveCustomTuning({}, TUNINGS.equal, "Thilo (angepasst)");
+  const { tunings } = checkTuningText(`Thilo | ${TUNINGS.just7Tri.values.join(" ")}\nthilo | ${TUNINGS.just7Tri.values.join(" ")}`);
+  const result = addCustomTunings(own, tunings);
+  assert.deepEqual(result.keys, ["own:Thilo (angepasst)", "own:thilo"]);
+  assert.deepEqual(Object.keys(result.customTunings), result.keys);
+  assert.deepEqual(result.customTunings["own:Thilo (angepasst)"].values, TUNINGS.just7Tri.values);
+  assert.equal(TUNINGS.thilo.values[0], "17/16", "die fest hinterlegte bleibt unverändert");
+  const long = { ...TUNINGS.thilo, name: "Just Harmonic Carlos" };
+  assert.ok(addCustomTunings({}, [long]).keys[0].length - "own:".length <= 40);
+});
+
+test("addCustomTunings: doppelter Name, die letzte Zeile gilt an ihrer Stelle", () => {
+  const { tunings } = checkTuningText([
+    `A | ${TUNINGS.thilo.values.join(" ")}`,
+    `B | ${TUNINGS.thilo.values.join(" ")}`,
+    `A | ${TUNINGS.equal.values.join(" ")}`
+  ].join("\n"));
+  const result = addCustomTunings({}, tunings);
+  assert.deepEqual(result.keys, ["own:B", "own:A"]);
+  assert.deepEqual(result.customTunings["own:A"].values, TUNINGS.equal.values);
+});
