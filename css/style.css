@@ -458,6 +458,152 @@ body:not(.ready) #app {
   opacity: 0.85;
 }
 
+/* Z21: „?“ oben rechts öffnet das Tutorial, im Tutorial „✕“ zum Schließen. Ein Tipp sonst lässt den Kreis
+   kurz aufleuchten (.flash), damit man den Ausweg sieht. Mit #start-overlay davor, damit die Knopf-Regeln der
+   Layouts (body.layout-… :is(button, …)) nicht greifen. */
+#start-overlay #start-help {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: transparent;
+  color: #fff;
+  font: bold 22px/1 sans-serif;
+  padding: 0;
+}
+
+#start-overlay #start-help.flash {
+  animation: start-help-flash 0.6s ease-out;
+}
+
+@keyframes start-help-flash {
+  0%, 30% { background: #1fb5b5; box-shadow: 0 0 0 8px rgba(31, 181, 181, 0.5); }
+  100% { background: transparent; box-shadow: 0 0 0 0 rgba(31, 181, 181, 0); }
+}
+
+/* Im Tutorial verschwinden Logo, Name, Aufforderung und Version; die Fläche wird heller, damit man die
+   Bereiche darunter erkennt. */
+#start-overlay.tutorial-open {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+#start-overlay.tutorial-open > :is(#start-logo, #start-name, #start-prompt, #start-version) {
+  display: none;
+}
+
+#start-overlay #tutorial {
+  position: absolute;
+  inset: 0;
+  font-size: 13px;
+  font-weight: normal;
+  line-height: 1.35;
+}
+
+#start-overlay #tutorial .tut-frame,
+#start-overlay #tutorial .tut-spot {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px dashed #a6e0e0;
+  border-radius: 8px;
+}
+
+#start-overlay #tutorial .tut-frame.faint {
+  opacity: 0.5;
+}
+
+#start-overlay #tutorial .tut-box,
+#start-overlay #tutorial .tut-panel,
+#start-overlay #tutorial .tut-legend {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(20, 30, 36, 0.94);
+  border: 1px solid #1fb5b5;
+}
+
+#start-overlay #tutorial b {
+  color: #a6e0e0;
+}
+
+/* b: Ziffernkreise und Legende in zwei Spalten. */
+#start-overlay #tutorial .tut-num {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #1fb5b5;
+  color: #000;
+  font-weight: bold;
+  text-align: center;
+  line-height: 24px;
+}
+
+#start-overlay #tutorial .tut-legend {
+  margin: 0;
+  padding-left: 28px;
+  columns: 2;
+  column-gap: 28px;
+  overflow: auto;
+}
+
+#start-overlay #tutorial .tut-legend li {
+  break-inside: avoid;
+  margin-bottom: 4px;
+}
+
+/* c: Scheinwerfer, alles außerhalb dunkel; die Fläche selbst ist dann durchsichtig. */
+#start-overlay.tutorial-open:has(.tut-c) {
+  background: transparent;
+}
+
+#start-overlay #tutorial .tut-spot {
+  box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.75);
+}
+
+#start-overlay #tutorial .tut-panel p {
+  margin: 4px 0 6px;
+}
+
+#start-overlay #tutorial .tut-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+#start-overlay #tutorial .tut-nav button,
+#start-overlay #tutorial .tut-ask {
+  width: 40px;
+  height: 32px;
+  border: 1px solid #1fb5b5;
+  border-radius: 8px;
+  background: #1fb5b5;
+  color: #000;
+  font: bold 20px/1 sans-serif;
+  padding: 0;
+}
+
+#start-overlay #tutorial .tut-nav button:disabled {
+  opacity: 0.3;
+}
+
+/* g: kleines „?“ je Bereich, die Erklärung als Sprechblase. */
+#start-overlay #tutorial .tut-ask {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-size: 15px;
+}
+
+#start-overlay #tutorial .tut-box.bubble {
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+}
+
 /* Versionsnummer (Z20) klein unten links auf der Startfläche. */
 #start-version {
   position: absolute;

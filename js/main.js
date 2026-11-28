@@ -14,6 +14,7 @@ import { setupComputerKeys } from "./computerkeys.js";
 import { undoZoom } from "./zoom.js";
 import { keepLandscape, lockLandscape } from "./orientation.js";
 import { VERSION, STAND } from "./version.js";
+import { setupStartOverlay } from "./start.js";
 import { markSelected } from "./selectlist.js";
 import { setupTuningEditor, tuningListEntries, tuningLabel, ADJUST_ENTRY } from "./tuningeditor.js";
 import { setupTuningPaste, PASTE_ENTRY } from "./tuningpaste.js";
@@ -102,7 +103,12 @@ function init() {
 
   setupStopWhenHidden(synth, mainKeyboard, audioEngine, sustain.cancelPedal);
 
-  setupStartOverlay(audioEngine);
+  setupStartOverlay(audioEngine, {
+    version: STAND ? `${VERSION} · ${STAND}` : VERSION,
+    variant: options.tutorial,
+  });
+  // S20: erst jetzt die App zeigen (in style.css bis dahin unsichtbar).
+  document.body.classList.add("ready");
   registerServiceWorker();
 
   document.body.addEventListener(
@@ -551,37 +557,6 @@ function setupTranspose(mainKeyboard, harmonyKeyboard, updateRootHighlight) {
 
   onStateChange(["transpose"], applyTranspose);
   updateTransposeDisplay();
-}
-
-// Startfläche „Tippen zum Starten“ über der ganzen Seite (S2.2). Der Browser lässt den Klang erst nach
-// einer Nutzeraktion zu, und bei Berührung zählt erst das Loslassen; der erste Tipp gilt deshalb der Fläche.
-function setupStartOverlay(audioEngine) {
-  const overlay = document.createElement("div");
-  overlay.id = "start-overlay";
-  // Z21: Logo und Name mittig über der Aufforderung.
-  const logo = document.createElement("img");
-  logo.id = "start-logo";
-  logo.src = "icons/symbol.svg";
-  logo.alt = "";
-  const name = document.createElement("div");
-  name.id = "start-name";
-  name.textContent = "Reinklang";
-  const prompt = document.createElement("div");
-  prompt.id = "start-prompt";
-  prompt.textContent = "Tippen zum Starten";
-  overlay.append(logo, name, prompt);
-  const version = document.createElement("span");
-  version.id = "start-version";
-  version.textContent = STAND ? `${VERSION} · ${STAND}` : VERSION;
-  overlay.appendChild(version);
-  overlay.addEventListener("pointerdown", event => event.preventDefault());
-  overlay.addEventListener("pointerup", () => {
-    audioEngine.ensureStarted();
-    overlay.remove();
-  });
-  document.body.appendChild(overlay);
-  // S20: erst jetzt die App zeigen (in style.css bis dahin unsichtbar).
-  document.body.classList.add("ready");
 }
 
 // Abweichungsanzeige (Z1.1): zeigt bei „Use tuning“ auf jeder Grundton-Taste eine rote Linie für die

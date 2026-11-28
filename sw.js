@@ -26,6 +26,7 @@ const FILES = [
   "js/player.js",
   "js/repeat.js",
   "js/selectlist.js",
+  "js/start.js",
   "js/state.js",
   "js/steps.js",
   "js/tuning.js",
