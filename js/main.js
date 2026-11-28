@@ -558,7 +558,18 @@ function setupTranspose(mainKeyboard, harmonyKeyboard, updateRootHighlight) {
 function setupStartOverlay(audioEngine) {
   const overlay = document.createElement("div");
   overlay.id = "start-overlay";
-  overlay.textContent = "Tippen zum Starten";
+  // Z21: Logo und Name mittig über der Aufforderung.
+  const logo = document.createElement("img");
+  logo.id = "start-logo";
+  logo.src = "icons/symbol.svg";
+  logo.alt = "";
+  const name = document.createElement("div");
+  name.id = "start-name";
+  name.textContent = "Reinklang";
+  const prompt = document.createElement("div");
+  prompt.id = "start-prompt";
+  prompt.textContent = "Tippen zum Starten";
+  overlay.append(logo, name, prompt);
   const version = document.createElement("span");
   version.id = "start-version";
   version.textContent = STAND ? `${VERSION} · ${STAND}` : VERSION;

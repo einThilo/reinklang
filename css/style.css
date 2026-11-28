@@ -428,6 +428,7 @@ body:not(.ready) #app {
   inset: 0;
   z-index: 100;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   background: rgba(0, 0, 0, 0.8);
@@ -437,6 +438,24 @@ body:not(.ready) #app {
   user-select: none;
   -webkit-user-select: none;
   touch-action: none;
+}
+
+/* Z21: Logo und Name mittig über „Tippen zum Starten“. Das Symbol hat einen weißen Grund und wird wie ein
+   App-Symbol mit runden Ecken gezeigt. */
+#start-logo {
+  width: clamp(64px, 28vmin, 160px);
+  height: auto;
+  border-radius: 18%;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
+#start-name {
+  margin: 0.4em 0 1.2em;
+  font-size: 0.8em;
+  font-weight: normal;
+  letter-spacing: 0.08em;
+  opacity: 0.85;
 }
 
 /* Versionsnummer (Z20) klein unten links auf der Startfläche. */
