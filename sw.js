@@ -12,7 +12,6 @@ const FILES = [
   "index.html",
   "manifest.webmanifest",
   "css/style.css",
-  "js/additive-worklet.js",
   "js/audio.js",
   "js/computerkeys.js",
   "js/diagnose.js",

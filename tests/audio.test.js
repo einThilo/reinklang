@@ -27,8 +27,6 @@ class FakeAudioContext {
     this.sampleRate = 48000;
     this.state = "running";
     this.destination = node();
-    // K7.3: `addModule` erfüllt sich erst, wenn der Test `loadWorklet()` ruft.
-    this.audioWorklet = { addModule: () => new Promise(resolve => { this.loadWorklet = resolve; }) };
   }
   createGain() { return node({ gain: param() }); }
   createOscillator() {
@@ -46,17 +44,8 @@ class FakeAudioContext {
   resume() { this.state = "running"; }
 }
 globalThis.window = { AudioContext: FakeAudioContext };
-globalThis.AudioWorkletNode = class {
-  constructor(ctx, name) {
-    this.name = name;
-    this.messages = [];
-    this.port = { postMessage: msg => this.messages.push(msg) };
-  }
-  connect(target) { this.connectedTo = target; }
-};
 
-const { AudioEngine, harmonicAmplitudes, preferPlayback, wavePeak, applyBass, additivePartials,
-  MAX_ADDITIVE_PARTIALS } = await import("../js/audio.js");
+const { AudioEngine, harmonicAmplitudes, preferPlayback, wavePeak, applyBass } = await import("../js/audio.js");
 const { INSTRUMENTS } = await import("../js/instruments.js");
 
 test("preferPlayback: setzt die Audio-Sitzung auf playback, wo es sie gibt (Z13)", () => {
@@ -335,62 +324,4 @@ test("K7.1: Anschlag beginnt erst nach der Berechnung der Wellenform (sonst spri
   const voice = engine.voiceAt(36);
   assert.equal(voice.osc.started, 0.05);
   assert.equal(voice.envelope.startTime, 0.05);
-});
-
-// --- K7.3 ---
-test("K7.3 additivePartials: dieselben Stärken wie die Wellenform, nur über −60 dB, höchstens 64", () => {
-  const instrument = INSTRUMENTS.pianoAdditive;
-  const amplitudes = harmonicAmplitudes(instrument, 65.4, 24000);
-  const max = Math.max(...Array.from(amplitudes, Math.abs));
-  const { ratios, amps } = additivePartials(instrument, 65.4, 24000);
-  assert.ok(ratios.length > 10 && ratios.length < 40 && ratios.length <= MAX_ADDITIVE_PARTIALS);
-  ratios.forEach((k, i) => assert.equal(amps[i], amplitudes[k]));
-  assert.ok(amps.every(a => Math.abs(a) > 0.001 * max));
-  const dropped = Array.from(amplitudes).filter((a, k) => k > 0 && a !== 0 && !ratios.includes(k));
-  assert.ok(dropped.length > 0 && dropped.every(a => Math.abs(a) <= 0.001 * max));
-});
-
-test("K7.3: additive Stimmen steuern das Worklet; Nachrichten vor dem Laden werden nachgereicht", async () => {
-  const engine = makeEngine("pianoAdditive");
-  engine.noteOn(60, 261);
-  const voice = engine.voiceAt(60);
-  assert.equal(voice.additive, true);
-  assert.equal(engine.additive, null);
-
-  engine.ctx.loadWorklet();
-  await new Promise(resolve => setImmediate(resolve));
-  const node = engine.additive;
-  assert.equal(node.connectedTo, engine.master);
-  assert.deepEqual(node.messages.map(m => m.type), ["create", "on"]);
-  assert.equal(node.messages[0].id, voice.id);
-  assert.equal(node.messages[0].frequency, 261);
-  assert.equal(node.messages[1].attack, INSTRUMENTS.piano.attackTime);
-
-  engine.retuneAllVoices(() => 264);
-  assert.deepEqual(node.messages.at(-1), { type: "frequency", id: voice.id, frequency: 264 });
-
-  engine.ctx.currentTime = 1;
-  engine.noteOff(60);
-  assert.deepEqual(node.messages.at(-1), { type: "off", id: voice.id, release: INSTRUMENTS.piano.releaseTime });
-  engine.ctx.currentTime = 1 + INSTRUMENTS.piano.releaseTime + 0.05;
-  engine.run();
-  assert.deepEqual(node.messages.at(-1), { type: "stop", id: voice.id });
-  assert.equal(engine.voices.has(60), false);
-});
-
-test("K7.3: additive Stimme im Ausklang wird neu angeschlagen; silence beendet sie", () => {
-  const engine = makeEngine("pianoAdditive");
-  engine.noteOn(60, 261);
-  const voice = engine.voiceAt(60);
-  engine.ctx.currentTime = 1;
-  engine.noteOff(60);
-  engine.ctx.currentTime = 1.2;
-  engine.noteOn(60, 261);
-  assert.equal(engine.voiceAt(60), voice);
-  assert.equal(engine.additiveQueue.filter(m => m.type === "create").length, 1);
-  assert.equal(engine.additiveQueue.at(-1).type, "on");
-
-  engine.silence();
-  engine.run();
-  assert.deepEqual(engine.additiveQueue.at(-1), { type: "stop", id: voice.id });
 });

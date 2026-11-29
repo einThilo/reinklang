@@ -46,6 +46,3 @@ export const INSTRUMENTS = {
     ]
   }
 };
-
-// K7.3 Prototyp: dasselbe E-Piano als Sinusbank im AudioWorklet (audio.js, additive-worklet.js).
-INSTRUMENTS.pianoAdditive = { ...INSTRUMENTS.piano, name: "E-Piano (additiv)", synthesis: "additive" };
