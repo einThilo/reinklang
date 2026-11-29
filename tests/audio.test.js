@@ -40,12 +40,14 @@ class FakeAudioContext {
     return node({ threshold: param(), knee: param(), ratio: param(), attack: param(), release: param() });
   }
   createPeriodicWave() { return {}; }
+  createBiquadFilter() { return node({ type: "lowpass", frequency: param(), Q: param(), gain: param() }); }
   suspend() { this.state = "suspended"; }
   resume() { this.state = "running"; }
 }
 globalThis.window = { AudioContext: FakeAudioContext };
 
-const { AudioEngine, harmonicAmplitudes, preferPlayback, wavePeak, applyBass } = await import("../js/audio.js");
+const { AudioEngine, harmonicAmplitudes, preferPlayback, wavePeak, applyBass, bassShelf, lowShelfCoefficients,
+  biquadMagnitude } = await import("../js/audio.js");
 const { INSTRUMENTS } = await import("../js/instruments.js");
 
 test("preferPlayback: setzt die Audio-Sitzung auf playback, wo es sie gibt (Z13)", () => {
@@ -302,7 +304,7 @@ test("K7.1 Bass: Töne ab 300 Hz bleiben unverändert", () => {
 });
 
 test("K7.1 Bass: gilt für alle Instrumente", () => {
-  for (const instrument of Object.values(INSTRUMENTS)) {
+  for (const instrument of Object.values(INSTRUMENTS).filter(i => i.partialSeries)) {
     const a = harmonicAmplitudes(instrument, 65.4, 24000);
     assert.ok(Math.abs(a[1]) < Math.max(...Array.from(a.slice(2)).map(Math.abs)));
   }
@@ -324,4 +326,71 @@ test("K7.1: Anschlag beginnt erst nach der Berechnung der Wellenform (sonst spri
   const voice = engine.voiceAt(36);
   assert.equal(voice.osc.started, 0.05);
   assert.equal(voice.envelope.startTime, 0.05);
+});
+
+test("harmonicAmplitudes: Sägezahn hat alle Teiltöne mit 1/k, Rechteck nur ungerade (K7.5)", () => {
+  const saw = { partialSeries: [{ type: "sawtooth", fromPartial: 1, untilPartial: 1, gainKeyframes: { 0: 1 }, falloffKeyframes: { 0: 0 } }] };
+  const square = { partialSeries: [{ type: "square", fromPartial: 1, untilPartial: 1, gainKeyframes: { 0: 1 }, falloffKeyframes: { 0: 0 } }] };
+  const a = harmonicAmplitudes(saw, 1000, 24000);
+  assert.ok(Math.abs(a[2] - 0.5) < 1e-6 && Math.abs(a[3] - 1 / 3) < 1e-6);
+  const b = harmonicAmplitudes(square, 1000, 24000);
+  assert.equal(b[2], 0);
+  assert.ok(Math.abs(b[3] - 1 / 3) < 1e-6);
+});
+
+test("lowShelfCoefficients: tief um gainDb abgesenkt, hoch unverändert", () => {
+  const c = lowShelfCoefficients(250, -12, 48000);
+  assert.ok(Math.abs(20 * Math.log10(biquadMagnitude(c, 10, 48000)) + 12) < 0.1);
+  assert.ok(Math.abs(20 * Math.log10(biquadMagnitude(c, 8000, 48000))) < 0.1);
+});
+
+test("bassShelf: ab 300 Hz nichts, darunter Absenkung wie bassWeight und Ausgleich > 1 (K7.5)", () => {
+  assert.deepEqual(bassShelf(300, 48000), { gainDb: 0, makeup: 1 });
+  const low = bassShelf(65, 48000);
+  assert.ok(Math.abs(low.gainDb - 20 * Math.log10((65 / 200) / 3)) < 1e-9);
+  assert.ok(low.makeup > 1);
+  assert.ok(bassShelf(150, 48000).gainDb > low.gainDb);
+});
+
+test("Subtraktiv: Oszillator durch Tiefpass, Filterverlauf in Vielfachen der Grundfrequenz (K7.5)", () => {
+  const engine = makeEngine("vergleichSub");
+  engine.noteOn(60, 400);
+  const voice = engine.voiceAt(60);
+  const filter = voice.osc.connectedTo[0];
+  assert.equal(filter.type, "lowpass");
+  assert.equal(filter.connectedTo[0], voice.gain);
+  const f = INSTRUMENTS.vergleichSub.filter;
+  assert.deepEqual(filter.frequency.calls.find(c => c[0] === "setValueAtTime"), ["setValueAtTime", f.start * 400, 0]);
+  assert.deepEqual(filter.frequency.calls.at(-1).slice(0, 3), ["setTargetAtTime", f.sustain * 400, f.attack]);
+});
+
+test("FM: je Paar Träger und Modulator; Umstimmen bewegt beide und die Auslenkung (K7.5)", () => {
+  const engine = makeEngine("fmEpiano");
+  engine.noteOn(60, 400);
+  const voice = engine.voiceAt(60);
+  assert.equal(voice.oscs.length, 2 * INSTRUMENTS.fmEpiano.pairs.length);
+  engine.ctx.currentTime = 1;
+  engine.retuneAllVoices(() => 500);
+  const targets = voice.followers.map(({ param }) => param.calls.at(-1));
+  assert.ok(targets.every(c => c[0] === "setTargetAtTime" && c[2] === 1));
+  assert.deepEqual(voice.followers.map(f => f.param.calls.at(-1)[1]), voice.followers.map(f => 500 * f.ratio));
+  // Neu-Anschlag: die Modulationsstärke beginnt beim aktuellen Wert (kein setValueAtTime).
+  const index = voice.curves[0].param;
+  const before = index.calls.filter(c => c[0] === "setValueAtTime").length;
+  engine.noteOn(60, 500);
+  assert.equal(index.calls.filter(c => c[0] === "setValueAtTime").length, before);
+  engine.ctx.currentTime = 2;
+  engine.noteOff(60);
+  engine.ctx.currentTime = 5;
+  engine.run();
+  assert.ok(voice.oscs.every(o => o.stopped !== null));
+});
+
+test("FM: tiefe Töne bekommen das Kuhschwanzfilter, hohe nicht (K7.5)", () => {
+  const engine = makeEngine("fmGlocke");
+  engine.noteOn(40, 82);
+  engine.noteOn(70, 466);
+  const low = engine.voiceAt(40).oscs[0].connectedTo[0].connectedTo[0];
+  assert.equal(low.type, "lowshelf");
+  assert.equal(engine.voiceAt(70).oscs[0].connectedTo[0].connectedTo[0], engine.voiceAt(70).gain);
 });

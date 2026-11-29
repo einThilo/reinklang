@@ -44,7 +44,53 @@ export function applyBass(amplitudes, baseFreq) {
   return amplitudes;
 }
 
-function interpolateKeyframes(freq, keyframes) {
+// K7.5: Für Verfahren ohne berechnete Wellenform (FM, Saitenmodell) wird die Bassgewichtung mit einem Kuhschwanzfilter
+// (lowshelf, wie BiquadFilterNode) bei SHELF_FREQ genähert: Es senkt den Grundton gegenüber 300–2000 Hz um dasselbe
+// Verhältnis wie `bassWeight`. `makeup` gleicht den Verlust aus, gemessen als Effektivwert an einem Spektrum 1/k.
+const SHELF_FREQ = 250;
+
+export function bassShelf(baseFreq, sampleRate) {
+  if (baseFreq >= BASS_FROM) return { gainDb: 0, makeup: 1 };
+  const ratio = bassWeight(baseFreq, baseFreq) / bassWeight(BASS_FROM, baseFreq);
+  const gainDb = 20 * Math.log10(ratio);
+  const c = lowShelfCoefficients(SHELF_FREQ, gainDb, sampleRate);
+  let before = 0;
+  let after = 0;
+  for (let k = 1; k <= 40 && k * baseFreq < sampleRate / 2; k++) {
+    const a = 1 / k;
+    before += a * a;
+    after += (a * biquadMagnitude(c, k * baseFreq, sampleRate)) ** 2;
+  }
+  return { gainDb, makeup: Math.sqrt(before / after) };
+}
+
+// Kuhschwanzfilter nach R. Bristow-Johnson (Audio EQ Cookbook) mit S = 1, wie in der Web-Audio-Norm.
+// Ergebnis normiert auf a0 = 1: y = b0 x + b1 x1 + b2 x2 − a1 y1 − a2 y2.
+export function lowShelfCoefficients(freq, gainDb, sampleRate) {
+  const A = Math.pow(10, gainDb / 40);
+  const w0 = 2 * Math.PI * freq / sampleRate;
+  const cos = Math.cos(w0);
+  const alpha = Math.sin(w0) / 2 * Math.SQRT2;
+  const sq = 2 * Math.sqrt(A) * alpha;
+  const a0 = (A + 1) + (A - 1) * cos + sq;
+  return {
+    b0: A * ((A + 1) - (A - 1) * cos + sq) / a0,
+    b1: 2 * A * ((A - 1) - (A + 1) * cos) / a0,
+    b2: A * ((A + 1) - (A - 1) * cos - sq) / a0,
+    a1: -2 * ((A - 1) + (A + 1) * cos) / a0,
+    a2: ((A + 1) + (A - 1) * cos - sq) / a0
+  };
+}
+
+export function biquadMagnitude(c, freq, sampleRate) {
+  const w = 2 * Math.PI * freq / sampleRate;
+  const re = (z1, z2) => [Math.cos(w) * z1 + Math.cos(2 * w) * z2, -(Math.sin(w) * z1 + Math.sin(2 * w) * z2)];
+  const [nr, ni] = re(c.b1, c.b2);
+  const [dr, di] = re(c.a1, c.a2);
+  return Math.hypot(c.b0 + nr, ni) / Math.hypot(1 + dr, di);
+}
+
+export function interpolateKeyframes(freq, keyframes) {
   const freqs = Object.keys(keyframes).map(Number).sort((a, b) => a - b);
 
   if (freqs.length === 0) return 0;
@@ -84,6 +130,10 @@ export function harmonicAmplitudes(instrument, baseFreq, nyquist) {
           const sign = ((k - 1) / 2) % 2 === 0 ? 1 : -1;
           add(p * k, partialGain * sign * 8 / (Math.PI * Math.PI * k * k));
         }
+      } else if (series.type === "sawtooth" || series.type === "square") {
+        // K7.5: Sägezahn (alle Teiltöne) und Rechteck (ungerade), je mit Stärke 1/k, als Quelle für subtraktiv.
+        const step = series.type === "square" ? 2 : 1;
+        for (let k = 1; p * k <= MAX_HARMONIC; k += step) add(p * k, partialGain / k);
       } else {
         add(p, partialGain);
       }
@@ -222,8 +272,7 @@ export class AudioEngine {
           const voice = slots[platz];
           if (!voice || voice.finished) continue;
           voice.finished = true;
-          voice.osc.stop();
-          voice.gain.disconnect();
+          this.stopVoice(voice);
         }
       }
       this.voices.clear();
@@ -260,25 +309,108 @@ export class AudioEngine {
   }
 
   // Eine Stimme ist ein Oszillator mit der Wellenform ihres Instruments und ein Lautstärkeregler.
+  // K7.5: Subtraktiv kommt ein Tiefpass dazu, FM besteht aus Träger-Modulator-Paaren. `oscs` sind alle
+  // Oszillatoren, `followers` alle Werte, die beim Umstimmen mit der Grundfrequenz mitgehen ({ param, ratio }),
+  // `curves` die Verläufe, die bei jedem Anschlag neu beginnen (Filter, Modulationsstärke).
   // `releaseEnd`: Ende des laufenden Ausklangs, null solange die Stimme nicht ausklingt.
   createVoice(midi, baseFreq, t) {
     const instrumentKey = this.currentInstrument;
+    const instrument = this.instruments[instrumentKey];
     const gain = this.ctx.createGain();
     gain.gain.value = 0;
     gain.connect(this.master);
 
-    const osc = this.ctx.createOscillator();
-    osc.setPeriodicWave(this.getWave(instrumentKey, baseFreq));
-    osc.frequency.setValueAtTime(baseFreq, t);
-    osc.connect(gain);
-    osc.start(t);
+    const voice = {
+      midi, instrumentKey, baseFrequency: baseFreq, gain, oscs: [], followers: [], curves: [],
+      envelope: null, releaseEnd: null
+    };
+    const addOsc = (ratio, target) => {
+      const osc = this.ctx.createOscillator();
+      osc.frequency.setValueAtTime(baseFreq * ratio, t);
+      osc.connect(target);
+      osc.start(t);
+      voice.oscs.push(osc);
+      voice.followers.push({ param: osc.frequency, ratio });
+      return osc;
+    };
 
-    return { midi, instrumentKey, baseFrequency: baseFreq, osc, gain, envelope: null, releaseEnd: null };
+    if (instrument.synthesis === "fm") {
+      this.buildFm(voice, instrument, baseFreq, t, addOsc);
+    } else {
+      let target = gain;
+      if (instrument.synthesis === "subtractive") {
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.Q.value = instrument.filter.q;
+        filter.connect(gain);
+        voice.curves.push({ param: filter.frequency, curve: instrument.filter, unit: "cutoff" });
+        target = filter;
+      }
+      const osc = addOsc(1, target);
+      osc.setPeriodicWave(this.getWave(instrumentKey, baseFreq));
+      voice.osc = osc;
+    }
+    return voice;
+  }
+
+  // K7.5 FM: je Paar moduliert ein Sinus-Modulator die Frequenz eines Sinus-Trägers. Die Auslenkung in Hz ist
+  // Modulatorfrequenz × Modulationsstärke (Index); der erste Faktor geht beim Umstimmen mit, der zweite hat einen
+  // eigenen Verlauf. Teiltöne entstehen bei Träger ± k · Modulator. Bassgewichtung über ein Kuhschwanzfilter.
+  buildFm(voice, instrument, baseFreq, t, addOsc) {
+    const shelf = bassShelf(baseFreq, this.ctx.sampleRate);
+    let sum = voice.gain;
+    if (shelf.gainDb < -0.1) {
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = "lowshelf";
+      filter.frequency.value = SHELF_FREQ;
+      filter.gain.value = shelf.gainDb;
+      filter.connect(voice.gain);
+      sum = filter;
+    }
+    for (const pair of instrument.pairs) {
+      const level = this.ctx.createGain();
+      level.gain.value = pair.level * shelf.makeup;
+      level.connect(sum);
+      const carrier = addOsc(pair.carrier, level);
+
+      const depth = this.ctx.createGain();
+      depth.gain.setValueAtTime(baseFreq * pair.modulator, t);
+      voice.followers.push({ param: depth.gain, ratio: pair.modulator });
+      const index = this.ctx.createGain();
+      index.gain.value = 0;
+      depth.connect(index);
+      index.connect(carrier.frequency);
+      addOsc(pair.modulator, depth);
+
+      const scale = interpolateKeyframes(baseFreq, pair.indexKeyframes ?? { 0: 1 });
+      voice.curves.push({ param: index.gain, curve: pair.index, unit: "index", scale });
+    }
   }
 
   retuneVoice(voice, baseFreq, t) {
     voice.baseFrequency = baseFreq;
-    voice.osc.frequency.setTargetAtTime(baseFreq, t, 0.01);
+    for (const { param, ratio } of voice.followers) param.setTargetAtTime(baseFreq * ratio, t, 0.01);
+  }
+
+  // K7.5: Verläufe von Filter und Modulationsstärke beim Anschlag: in `attack` Sekunden auf `peak`, dann in etwa
+  // `decay` Sekunden auf `sustain`. Filterwerte sind Vielfache der Grundfrequenz (mindestens `minHz`). Eine neue
+  // Stimme beginnt bei `start`; setTargetAtTime geht vom aktuellen Wert aus, deshalb springt beim Neu-Anschlag nichts.
+  startCurves(voice, t, fresh) {
+    const nyquist = this.ctx.sampleRate / 2;
+    for (const { param, curve, unit, scale = 1 } of voice.curves) {
+      const value = v => unit === "cutoff"
+        ? Math.min(Math.max(v * voice.baseFrequency, curve.minHz ?? 20), 0.9 * nyquist)
+        : v * scale;
+      param.cancelScheduledValues(t);
+      if (fresh) param.setValueAtTime(value(curve.start ?? 0), t);
+      param.setTargetAtTime(value(curve.peak), t, Math.max(curve.attack, 0.001) / 3);
+      param.setTargetAtTime(value(curve.sustain), t + curve.attack, Math.max(curve.decay, 0.001) / 3);
+    }
+  }
+
+  stopVoice(voice) {
+    for (const osc of voice.oscs) osc.stop();
+    voice.gain.disconnect();
   }
 
   // Stimmt die klingenden Stimmen um; ausklingende behalten ihre Tonhöhe.
@@ -301,7 +433,7 @@ export class AudioEngine {
 
     // Eine neue Wellenform vor dem Lesen der Zeit berechnen: Das kann beim ersten Ton dauern, und ein
     // Anschlag, der dann schon in der Vergangenheit läge, springt sofort auf volle Lautstärke (Knacken, K7.1).
-    this.getWave(this.currentInstrument, frequency);
+    if (this.instruments[this.currentInstrument].partialSeries) this.getWave(this.currentInstrument, frequency);
     const t = this.ctx.currentTime;
     let slots = this.voices.get(midi);
     if (!slots) {
@@ -320,6 +452,7 @@ export class AudioEngine {
       voice = this.createVoice(midi, frequency, t);
       slots[platz] = voice;
     }
+    this.startCurves(voice, t, !reusable);
 
     const instrument = this.instruments[voice.instrumentKey];
     const g = voice.gain.gain;
@@ -381,8 +514,7 @@ export class AudioEngine {
       return;
     }
     voice.finished = true;
-    voice.osc.stop();
-    voice.gain.disconnect();
+    this.stopVoice(voice);
 
     const slots = this.voices.get(voice.midi);
     if (!slots) return;

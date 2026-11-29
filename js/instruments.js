@@ -44,5 +44,151 @@ export const INSTRUMENTS = {
         falloffKeyframes: { 50: 0.5, 500: 0.7 }
       }
     ]
+  },
+
+  // K7.5 Prototypen. Vergleichsinstrument: in allen Verfahren derselbe Charakter, harmonisch, klavierartig abklingend
+  // (hohe Teiltöne schneller, außer in Wavetable). Die Hüllkurve ist dieselbe.
+  vergleichWave: {
+    name: "Vergleich: Wavetable",
+    attackTime: 0.005,
+    decayTime: 3,
+    sustainGain: 0.02,
+    releaseTime: 0.6,
+    partialSeries: [
+      {
+        type: "sine",
+        fromPartial: 1,
+        untilPartial: 12,
+        gainKeyframes: { 50: 0.6, 1000: 0.5 },
+        falloffKeyframes: { 50: 0.25, 1000: 0.4 }
+      }
+    ]
+  },
+
+  // Subtraktiv: Sägezahn oder Rechteck durch einen Tiefpass. Filterwerte als Vielfache der Grundfrequenz.
+  vergleichSub: {
+    name: "Vergleich: subtraktiv",
+    synthesis: "subtractive",
+    attackTime: 0.005,
+    decayTime: 3,
+    sustainGain: 0.02,
+    releaseTime: 0.6,
+    partialSeries: [
+      { type: "sawtooth", fromPartial: 1, untilPartial: 1, gainKeyframes: { 50: 0.5 }, falloffKeyframes: { 50: 0 } }
+    ],
+    filter: { q: 0.7, minHz: 150, start: 12, peak: 12, sustain: 1.5, attack: 0.005, decay: 2.5 }
+  },
+  subPadWeich: {
+    name: "Synth-Fläche weich (subtraktiv)",
+    synthesis: "subtractive",
+    attackTime: 0.6,
+    decayTime: 2,
+    sustainGain: 0.8,
+    releaseTime: 1.5,
+    partialSeries: [
+      { type: "sawtooth", fromPartial: 1, untilPartial: 1, gainKeyframes: { 50: 0.45 }, falloffKeyframes: { 50: 0 } }
+    ],
+    filter: { q: 1, minHz: 200, start: 1, peak: 6, sustain: 3, attack: 1.5, decay: 4 }
+  },
+  subPadResonant: {
+    name: "Synth-Fläche resonant (subtraktiv)",
+    synthesis: "subtractive",
+    attackTime: 0.3,
+    decayTime: 2,
+    sustainGain: 0.8,
+    releaseTime: 1.2,
+    partialSeries: [
+      { type: "square", fromPartial: 1, untilPartial: 1, gainKeyframes: { 50: 0.4 }, falloffKeyframes: { 50: 0 } },
+      { type: "sawtooth", fromPartial: 1, untilPartial: 1, gainKeyframes: { 50: 0.2 }, falloffKeyframes: { 50: 0 } }
+    ],
+    filter: { q: 8, minHz: 200, start: 1.5, peak: 10, sustain: 2.5, attack: 0.8, decay: 3 }
+  },
+
+  // FM: Paare aus Träger und Modulator, Frequenzen als Vielfache der Grundfrequenz. `index` ist der Verlauf der
+  // Modulationsstärke, `indexKeyframes` schwächt sie für hohe Töne (sonst rauh und über der halben Abtastrate).
+  vergleichFm: {
+    name: "Vergleich: FM",
+    synthesis: "fm",
+    attackTime: 0.005,
+    decayTime: 3,
+    sustainGain: 0.02,
+    releaseTime: 0.6,
+    pairs: [
+      {
+        carrier: 1, modulator: 1, level: 0.7,
+        index: { peak: 2.5, sustain: 0.3, attack: 0.005, decay: 2.5 },
+        indexKeyframes: { 200: 1, 1000: 0.6, 3000: 0.25 }
+      }
+    ]
+  },
+  fmEpiano: {
+    name: "E-Piano (FM)",
+    synthesis: "fm",
+    attackTime: 0.003,
+    decayTime: 2.5,
+    sustainGain: 0.1,
+    releaseTime: 0.5,
+    pairs: [
+      {
+        carrier: 1, modulator: 1, level: 0.6,
+        index: { peak: 1.2, sustain: 0.2, attack: 0.003, decay: 1.5 },
+        indexKeyframes: { 200: 1, 1000: 0.7, 3000: 0.3 }
+      },
+      {
+        carrier: 1, modulator: 14, level: 0.25,
+        index: { peak: 1.5, sustain: 0, attack: 0.002, decay: 0.25 },
+        indexKeyframes: { 200: 1, 600: 0.5, 1500: 0 }
+      }
+    ]
+  },
+  fmEpianoHell: {
+    name: "E-Piano hell (FM)",
+    synthesis: "fm",
+    attackTime: 0.003,
+    decayTime: 2.5,
+    sustainGain: 0.1,
+    releaseTime: 0.5,
+    pairs: [
+      {
+        carrier: 1, modulator: 1, level: 0.55,
+        index: { peak: 2.5, sustain: 0.6, attack: 0.003, decay: 1.2 },
+        indexKeyframes: { 200: 1, 1000: 0.7, 3000: 0.3 }
+      },
+      {
+        carrier: 1, modulator: 7, level: 0.3,
+        index: { peak: 2, sustain: 0, attack: 0.002, decay: 0.4 },
+        indexKeyframes: { 200: 1, 800: 0.5, 2500: 0 }
+      }
+    ]
+  },
+  fmGlocke: {
+    name: "Glocke 1:3,5 (FM)",
+    synthesis: "fm",
+    attackTime: 0.002,
+    decayTime: 5,
+    sustainGain: 0.02,
+    releaseTime: 2,
+    pairs: [
+      {
+        carrier: 1, modulator: 3.5, level: 0.7,
+        index: { peak: 3, sustain: 0.5, attack: 0.002, decay: 4 },
+        indexKeyframes: { 200: 1, 1000: 0.6, 3000: 0.2 }
+      }
+    ]
+  },
+  fmMetall: {
+    name: "Metall 1:1,41 (FM)",
+    synthesis: "fm",
+    attackTime: 0.002,
+    decayTime: 3,
+    sustainGain: 0.05,
+    releaseTime: 1.2,
+    pairs: [
+      {
+        carrier: 1, modulator: 1.41, level: 0.7,
+        index: { peak: 2, sustain: 0.6, attack: 0.002, decay: 2 },
+        indexKeyframes: { 200: 1, 1000: 0.6, 3000: 0.25 }
+      }
+    ]
   }
 };
