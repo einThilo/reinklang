@@ -136,6 +136,23 @@ function anchorGain(voice, current, t) {
   }
 }
 
+// K7.3 Prototyp additiv: höchstens so viele Teiltöne je Ton.
+export const MAX_ADDITIVE_PARTIALS = 64;
+const WORKLET_URL = new URL("./additive-worklet.js", import.meta.url);
+
+// Teiltöne für die Sinusbank: dieselben Stärken wie die Wellenform (mit Bassgewichtung), ohne leere Teiltöne.
+export function additivePartials(instrument, baseFreq, nyquist) {
+  const amplitudes = harmonicAmplitudes(instrument, baseFreq, nyquist);
+  const ratios = [];
+  const amps = [];
+  for (let k = 1; k < amplitudes.length && ratios.length < MAX_ADDITIVE_PARTIALS; k++) {
+    if (amplitudes[k] === 0) continue;
+    ratios.push(k);
+    amps.push(amplitudes[k]);
+  }
+  return { ratios, amps };
+}
+
 // Plätze je Taste (K6): die Haltestimme und eine zusätzliche Spielstimme.
 export const PLAETZE = ["halte", "spiel"];
 
@@ -181,6 +198,7 @@ export class AudioEngine {
 
       this.master.connect(this.limiter);
       this.limiter.connect(this.ctx.destination);
+      this.startWorklet();
     }
 
     // Ein Anschlag während `silence` bricht das Anhalten ab (S19).
@@ -191,6 +209,33 @@ export class AudioEngine {
 
     if (this.ctx.state === "suspended") {
       this.ctx.resume();
+    }
+  }
+
+  // K7.3: Das Worklet lädt im Hintergrund; Nachrichten davor werden gesammelt und danach geschickt.
+  // Ohne `audioWorklet` (nur über https oder localhost) bleiben additive Instrumente stumm.
+  startWorklet() {
+    this.additive = null;
+    this.additiveQueue = [];
+    this.nextVoiceId = 1;
+    if (!this.ctx.audioWorklet) return;
+    this.ctx.audioWorklet.addModule(WORKLET_URL).then(() => {
+      this.additive = new AudioWorkletNode(this.ctx, "additive", { numberOfInputs: 0, outputChannelCount: [1] });
+      this.additive.connect(this.master);
+      for (const msg of this.additiveQueue.splice(0)) this.additive.port.postMessage(msg);
+    }).catch(error => console.warn("Additive Klangerzeugung nicht verfügbar", error));
+  }
+
+  post(msg) {
+    if (this.additive) this.additive.port.postMessage(msg);
+    else this.additiveQueue.push(msg);
+  }
+
+  stopVoice(voice) {
+    if (voice.additive) this.post({ type: "stop", id: voice.id });
+    else {
+      voice.osc.stop();
+      voice.gain.disconnect();
     }
   }
 
@@ -222,8 +267,7 @@ export class AudioEngine {
           const voice = slots[platz];
           if (!voice || voice.finished) continue;
           voice.finished = true;
-          voice.osc.stop();
-          voice.gain.disconnect();
+          this.stopVoice(voice);
         }
       }
       this.voices.clear();
@@ -246,11 +290,17 @@ export class AudioEngine {
   // Wellenform für Instrument und Tonhöhe; einmal berechnet und dann wiederverwendet.
   // Gemerkt wird auf den Halbton genau (bezogen auf 440 Hz): Die Teilton-Stärken hängen von der
   // Frequenz ab, und die Frequenz einer Taste ändert sich mit Stimmton und Grundton.
+  // Für ein additives Instrument stattdessen seine Teiltöne (`additivePartials`).
   getWave(instrumentKey, baseFreq) {
     const key = `${instrumentKey}:${Math.round(12 * Math.log2(baseFreq / 440))}`;
     let wave = this.waves.get(key);
     if (!wave) {
       const instrument = this.instruments[instrumentKey];
+      if (instrument.synthesis === "additive") {
+        wave = additivePartials(instrument, baseFreq, this.ctx.sampleRate / 2);
+        this.waves.set(key, wave);
+        return wave;
+      }
       const sines = harmonicAmplitudes(instrument, baseFreq, this.ctx.sampleRate / 2);
       const cosines = new Float32Array(sines.length);
       wave = this.ctx.createPeriodicWave(cosines, sines, { disableNormalization: true });
@@ -261,8 +311,15 @@ export class AudioEngine {
 
   // Eine Stimme ist ein Oszillator mit der Wellenform ihres Instruments und ein Lautstärkeregler.
   // `releaseEnd`: Ende des laufenden Ausklangs, null solange die Stimme nicht ausklingt.
+  // Eine additive Stimme ist ein Eintrag in der Sinusbank des Worklets, mit eigener Nummer.
   createVoice(midi, baseFreq, t) {
     const instrumentKey = this.currentInstrument;
+    if (this.instruments[instrumentKey].synthesis === "additive") {
+      const id = this.nextVoiceId++;
+      const { ratios, amps } = this.getWave(instrumentKey, baseFreq);
+      this.post({ type: "create", id, frequency: baseFreq, ratios, amps });
+      return { midi, instrumentKey, baseFrequency: baseFreq, additive: true, id, envelope: null, releaseEnd: null };
+    }
     const gain = this.ctx.createGain();
     gain.gain.value = 0;
     gain.connect(this.master);
@@ -278,6 +335,10 @@ export class AudioEngine {
 
   retuneVoice(voice, baseFreq, t) {
     voice.baseFrequency = baseFreq;
+    if (voice.additive) {
+      this.post({ type: "frequency", id: voice.id, frequency: baseFreq });
+      return;
+    }
     voice.osc.frequency.setTargetAtTime(baseFreq, t, 0.01);
   }
 
@@ -322,9 +383,16 @@ export class AudioEngine {
     }
 
     const instrument = this.instruments[voice.instrumentKey];
+    const sustainGain = Math.max(instrument.sustainGain, MIN_GAIN);
+    if (voice.additive) {
+      this.post({ type: "on", id: voice.id, attack: instrument.attackTime, decay: instrument.decayTime,
+        sustain: sustainGain });
+      voice.envelope = { startTime: t, attackTime: instrument.attackTime };
+      return;
+    }
+
     const g = voice.gain.gain;
     const current = gainAt(voice, t);
-    const sustainGain = Math.max(instrument.sustainGain, MIN_GAIN);
 
     anchorGain(voice, current, t);
     g.linearRampToValueAtTime(1, t + instrument.attackTime);
@@ -348,11 +416,16 @@ export class AudioEngine {
     const t = this.ctx.currentTime;
     const instrument = this.instruments[voice.instrumentKey];
     const releaseEnd = t + instrument.releaseTime;
+    voice.releaseEnd = releaseEnd;
+    if (voice.additive) {
+      this.post({ type: "off", id: voice.id, release: instrument.releaseTime });
+      this.scheduleFinish(voice);
+      return;
+    }
 
     const current = gainAt(voice, t);
     anchorGain(voice, current, t);
     voice.gain.gain.exponentialRampToValueAtTime(MIN_GAIN, releaseEnd);
-    voice.releaseEnd = releaseEnd;
     voice.envelope = { ...voice.envelope, release: { startTime: t, startGain: current, endTime: releaseEnd } };
 
     this.scheduleFinish(voice);
@@ -381,8 +454,7 @@ export class AudioEngine {
       return;
     }
     voice.finished = true;
-    voice.osc.stop();
-    voice.gain.disconnect();
+    this.stopVoice(voice);
 
     const slots = this.voices.get(voice.midi);
     if (!slots) return;
