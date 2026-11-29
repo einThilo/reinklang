@@ -29,6 +29,7 @@ const FILES = [
   "js/start.js",
   "js/state.js",
   "js/steps.js",
+  "js/string-worklet.js",
   "js/tuning.js",
   "js/tuningeditor.js",
   "js/tuningpaste.js",

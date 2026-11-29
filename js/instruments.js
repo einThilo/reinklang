@@ -190,5 +190,76 @@ export const INSTRUMENTS = {
         indexKeyframes: { 200: 1, 1000: 0.6, 3000: 0.25 }
       }
     ]
+  },
+
+  // Saitenmodell (Worklet): `brightness` 0 … 1, `decayKeyframes` Abklingzeit des Grundtons auf −60 dB je Frequenz,
+  // `excite` der Rauschstoß (softness 0 … 0,99 weicher, position Zupfort als Anteil der Saite), `inharmonicity` B
+  // der Spreizung f_n ≈ n·f·√(1 + B·n²), fest je Instrument. `releaseTime` ist die Abklingzeit nach dem Loslassen.
+  vergleichSaite: {
+    name: "Vergleich: Saitenmodell",
+    synthesis: "string",
+    level: 1.1,
+    brightness: 0.6,
+    decayKeyframes: { 100: 6, 1000: 5, 3000: 3 },
+    excite: { softness: 0.3, position: 0.15, amplitude: 1 },
+    releaseTime: 0.6
+  },
+  saiteHarfe: {
+    name: "Harfe (Saitenmodell)",
+    synthesis: "string",
+    level: 0.95,
+    brightness: 0.45,
+    decayKeyframes: { 100: 9, 1000: 4, 3000: 1.5 },
+    excite: { softness: 0.45, position: 0.3, amplitude: 1 },
+    releaseTime: 1.5
+  },
+  saiteGitarre: {
+    name: "Gitarre (Saitenmodell)",
+    synthesis: "string",
+    level: 0.95,
+    brightness: 0.75,
+    decayKeyframes: { 100: 6, 1000: 3, 3000: 1 },
+    excite: { softness: 0.1, position: 0.1, amplitude: 1 },
+    releaseTime: 0.25
+  },
+  saiteGespreizt: {
+    name: "Saite gespreizt B 0,002",
+    synthesis: "string",
+    level: 1.1,
+    brightness: 0.6,
+    decayKeyframes: { 100: 7, 1000: 4, 3000: 2 },
+    excite: { softness: 0.25, position: 0.13, amplitude: 1 },
+    inharmonicity: 0.002,
+    releaseTime: 0.8
+  },
+  saiteStarkGespreizt: {
+    name: "Saite stark gespreizt B 0,01",
+    synthesis: "string",
+    level: 1.1,
+    brightness: 0.6,
+    decayKeyframes: { 100: 7, 1000: 4, 3000: 2 },
+    excite: { softness: 0.25, position: 0.13, amplitude: 1 },
+    inharmonicity: 0.01,
+    releaseTime: 0.8
+  },
+
+  // Streichmodell (Worklet): `bowed.position` Bogen als Anteil der Saite vom Steg, `slope` Reibung (kleiner = mehr
+  // Druck), `velocity` Bogengeschwindigkeit, `pole` Dämpfung am Steg (größer = dunkler), `loss` Verlust je
+  // Reflexion, `releaseLoss` nach dem Loslassen, `correction` Stimmkorrektur in Samples (in node gemessen).
+  streichCello: {
+    name: "Cello-artig (Streichmodell)",
+    synthesis: "bowed",
+    level: 2,
+    attackTime: 0.12,
+    releaseTime: 0.5,
+    bowed: { position: 0.13, slope: 3, velocity: 0.25, pole: 0.6, loss: 0.95, releaseLoss: 0.85, correction: 0.2 }
+  },
+  streichGeige: {
+    name: "Geige-artig (Streichmodell)",
+    synthesis: "bowed",
+    level: 2,
+    attackTime: 0.06,
+    releaseTime: 0.4,
+    bowed: { position: 0.08, slope: 3, velocity: 0.2, pole: 0.4, loss: 0.95, releaseLoss: 0.85, correction: 0.1 }
   }
 };

@@ -394,3 +394,41 @@ test("FM: tiefe Töne bekommen das Kuhschwanzfilter, hohe nicht (K7.5)", () => {
   assert.equal(low.type, "lowshelf");
   assert.equal(engine.voiceAt(70).oscs[0].connectedTo[0].connectedTo[0], engine.voiceAt(70).gain);
 });
+
+test("Saitenmodell: Stimmen laufen über Nachrichten ans Worklet, gesammelt bis es geladen ist (K7.5)", () => {
+  const engine = makeEngine("saiteHarfe");
+  engine.noteOn(60, 261.6);
+  const voice = engine.voiceAt(60);
+  assert.equal(voice.worklet, true);
+  const on = engine.stringQueue.at(-1);
+  assert.equal(on.type, "on");
+  assert.equal(on.kind, "pluck");
+  assert.equal(on.id, voice.id);
+  assert.ok(on.design.N > 100 && on.excite.softness === INSTRUMENTS.saiteHarfe.excite.softness);
+
+  engine.retuneAllVoices(() => 262);
+  assert.deepEqual([engine.stringQueue.at(-1).type, engine.stringQueue.at(-1).id], ["tune", voice.id]);
+
+  engine.ctx.currentTime = 1;
+  engine.noteOff(60);
+  const off = engine.stringQueue.at(-1);
+  assert.equal(off.type, "off");
+  assert.ok(off.g < on.design.g);
+  assert.equal(voice.releaseEnd, 1 + INSTRUMENTS.saiteHarfe.releaseTime);
+
+  engine.ctx.currentTime = 1 + INSTRUMENTS.saiteHarfe.releaseTime + 0.1;
+  engine.run();
+  assert.deepEqual(engine.stringQueue.at(-1), { type: "stop", id: voice.id });
+  assert.equal(engine.voices.has(60), false);
+});
+
+test("Streichmodell: Anschlag mit Bogen, Loslassen hebt den Bogen ab (K7.5)", () => {
+  const engine = makeEngine("streichCello");
+  engine.noteOn(48, 130.8);
+  const on = engine.stringQueue.at(-1);
+  assert.equal(on.kind, "bow");
+  assert.equal(on.bow.attack, INSTRUMENTS.streichCello.attackTime);
+  engine.noteOff(48);
+  const off = engine.stringQueue.at(-1);
+  assert.equal(off.loss, INSTRUMENTS.streichCello.bowed.releaseLoss);
+});

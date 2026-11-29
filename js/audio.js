@@ -1,4 +1,8 @@
 import { INSTRUMENTS } from "./instruments.js";
+import { designString, designBowed, loopGain } from "./string-worklet.js";
+
+const STRING_WORKLET_URL = new URL("./string-worklet.js", import.meta.url);
+const WORKLET_KINDS = { string: "pluck", bowed: "bow" };
 
 const MAX_HARMONIC = 128;
 const MIN_GAIN = 0.001;
@@ -207,6 +211,7 @@ export class AudioEngine {
     // damit erneutes Drücken sie neu anschlagen kann.
     this.voices = new Map();
     this.waves = new Map();
+    this.designs = new Map();
 
     // Zeitgeber zum Beenden ausgeklungener Stimmen; in Tests ersetzbar.
     this.schedule = (fn, ms) => setTimeout(fn, ms);
@@ -231,6 +236,7 @@ export class AudioEngine {
 
       this.master.connect(this.limiter);
       this.limiter.connect(this.ctx.destination);
+      this.startWorklet();
     }
 
     // Ein Anschlag während `silence` bricht das Anhalten ab (S19).
@@ -242,6 +248,59 @@ export class AudioEngine {
     if (this.ctx.state === "suspended") {
       this.ctx.resume();
     }
+  }
+
+  // K7.5: Das Worklet für Saiten- und Streichmodell lädt im Hintergrund; Nachrichten davor werden gesammelt.
+  // Ohne `audioWorklet` (nur über https oder localhost) bleiben diese Instrumente stumm.
+  startWorklet() {
+    this.strings = null;
+    this.stringQueue = [];
+    this.nextVoiceId = 1;
+    if (!this.ctx.audioWorklet) return;
+    this.ctx.audioWorklet.addModule(STRING_WORKLET_URL).then(() => {
+      this.strings = new AudioWorkletNode(this.ctx, "strings", { numberOfInputs: 0, outputChannelCount: [1] });
+      this.strings.connect(this.master);
+      for (const msg of this.stringQueue.splice(0)) this.strings.port.postMessage(msg);
+    }).catch(error => console.warn("Saitenmodell nicht verfügbar", error));
+  }
+
+  post(msg) {
+    if (this.strings) this.strings.port.postMessage(msg);
+    else this.stringQueue.push(msg);
+  }
+
+  // Schleife einer Saiten- oder Streichstimme für die Frequenz.
+  // Gemerkt je Instrument und genauer Frequenz: Mit Spreizung dauert die Rechnung einige Millisekunden.
+  stringDesign(instrument, freq) {
+    const key = `${instrument.name}:${freq}`;
+    let design = this.designs.get(key);
+    if (design) return design;
+    const sr = this.ctx.sampleRate;
+    design = instrument.synthesis === "bowed" ? designBowed(freq, sr, instrument.bowed) : designString(freq, sr, {
+      brightness: instrument.brightness,
+      t60: interpolateKeyframes(freq, instrument.decayKeyframes),
+      inharmonicity: instrument.inharmonicity ?? 0
+    });
+    this.designs.set(key, design);
+    return design;
+  }
+
+  // Anschlag einer Saiten- oder Streichstimme; eine klingende wird erneut gezupft bzw. weiter gestrichen.
+  startWorkletVoice(voice, instrument, freq) {
+    const sr = this.ctx.sampleRate;
+    const shelf = bassShelf(freq, sr);
+    const msg = {
+      type: "on", id: voice.id, kind: WORKLET_KINDS[instrument.synthesis],
+      design: this.stringDesign(instrument, freq),
+      shelf: lowShelfCoefficients(SHELF_FREQ, shelf.gainDb, sr),
+      level: instrument.level * shelf.makeup
+    };
+    if (instrument.synthesis === "bowed") {
+      msg.bow = { slope: instrument.bowed.slope, velocity: instrument.bowed.velocity, attack: instrument.attackTime };
+    } else {
+      msg.excite = { ...instrument.excite, seed: voice.id * 7919 };
+    }
+    this.post(msg);
   }
 
   restoreMaster() {
@@ -316,6 +375,10 @@ export class AudioEngine {
   createVoice(midi, baseFreq, t) {
     const instrumentKey = this.currentInstrument;
     const instrument = this.instruments[instrumentKey];
+    // K7.5: Saiten- und Streichstimmen laufen im Worklet und sind hier nur eine Nummer.
+    if (WORKLET_KINDS[instrument.synthesis]) {
+      return { midi, instrumentKey, baseFrequency: baseFreq, worklet: true, id: this.nextVoiceId++, releaseEnd: null };
+    }
     const gain = this.ctx.createGain();
     gain.gain.value = 0;
     gain.connect(this.master);
@@ -389,6 +452,10 @@ export class AudioEngine {
 
   retuneVoice(voice, baseFreq, t) {
     voice.baseFrequency = baseFreq;
+    if (voice.worklet) {
+      this.post({ type: "tune", id: voice.id, design: this.stringDesign(this.instruments[voice.instrumentKey], baseFreq) });
+      return;
+    }
     for (const { param, ratio } of voice.followers) param.setTargetAtTime(baseFreq * ratio, t, 0.01);
   }
 
@@ -409,6 +476,10 @@ export class AudioEngine {
   }
 
   stopVoice(voice) {
+    if (voice.worklet) {
+      this.post({ type: "stop", id: voice.id });
+      return;
+    }
     for (const osc of voice.oscs) osc.stop();
     voice.gain.disconnect();
   }
@@ -452,9 +523,13 @@ export class AudioEngine {
       voice = this.createVoice(midi, frequency, t);
       slots[platz] = voice;
     }
+    const instrument = this.instruments[voice.instrumentKey];
+    if (voice.worklet) {
+      this.startWorkletVoice(voice, instrument, frequency);
+      return;
+    }
     this.startCurves(voice, t, !reusable);
 
-    const instrument = this.instruments[voice.instrumentKey];
     const g = voice.gain.gain;
     const current = gainAt(voice, t);
     const sustainGain = Math.max(instrument.sustainGain, MIN_GAIN);
@@ -481,6 +556,17 @@ export class AudioEngine {
     const t = this.ctx.currentTime;
     const instrument = this.instruments[voice.instrumentKey];
     const releaseEnd = t + instrument.releaseTime;
+
+    if (voice.worklet) {
+      // Gezupft: die Schleife dämpft stärker (Abklingzeit = Ausklang); gestrichen: der Bogen hebt ab.
+      const msg = { type: "off", id: voice.id };
+      if (instrument.synthesis === "bowed") Object.assign(msg, { bowRelease: 0.05, loss: instrument.bowed.releaseLoss });
+      else msg.g = loopGain(this.stringDesign(instrument, voice.baseFrequency), voice.baseFrequency, this.ctx.sampleRate, instrument.releaseTime);
+      this.post(msg);
+      voice.releaseEnd = releaseEnd;
+      this.scheduleFinish(voice);
+      return;
+    }
 
     const current = gainAt(voice, t);
     anchorGain(voice, current, t);
