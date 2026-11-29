@@ -319,3 +319,21 @@ test("K7.1 Bass: Töne ab 300 Hz bleiben unverändert", () => {
   const bass = harmonicAmplitudes(INSTRUMENTS.piano_bass, 440, 24000);
   for (let k = 1; k < plain.length; k++) assert.ok(Math.abs(bass[k] - plain[k]) < 1e-6);
 });
+
+test("K7.1: Anschlag beginnt erst nach der Berechnung der Wellenform (sonst springt die Lautstärke)", () => {
+  const engine = makeEngine("piano_phasen");
+  engine.ensureStarted();
+  const getWave = engine.getWave.bind(engine);
+  // Nur eine neu berechnete Wellenform kostet Zeit.
+  engine.getWave = (...args) => {
+    const before = engine.waves.size;
+    const wave = getWave(...args);
+    if (engine.waves.size > before) engine.ctx.currentTime += 0.05;
+    return wave;
+  };
+
+  engine.noteOn(36, 65.4);
+  const voice = engine.voiceAt(36);
+  assert.equal(voice.osc.started, 0.05);
+  assert.equal(voice.envelope.startTime, 0.05);
+});

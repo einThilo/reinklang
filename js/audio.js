@@ -362,6 +362,9 @@ export class AudioEngine {
   noteOn(midi, frequency, platz = "halte") {
     this.ensureStarted();
 
+    // Eine neue Wellenform vor dem Lesen der Zeit berechnen: Das kann beim ersten Ton dauern, und ein
+    // Anschlag, der dann schon in der Vergangenheit läge, springt sofort auf volle Lautstärke (Knacken, K7.1).
+    this.getWave(this.currentInstrument, frequency);
     const t = this.ctx.currentTime;
     let slots = this.voices.get(midi);
     if (!slots) {
