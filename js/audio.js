@@ -5,63 +5,28 @@ const MIN_GAIN = 0.001;
 // K8: doppelter Pegel gegenüber früher (0,3), damit es am Handy lauter ist; der Kompressor fängt ihn ab.
 const MASTER_GAIN = 0.6;
 
-// K7.1 Prototyp „Kompressor“.
-const KOMP_THRESHOLD = -24;
-const KOMP_RELEASE = 0.25;
-// Der Kompressor hebt bei niedriger Schwelle weniger an; +4 dB danach bringen die Spitzen wieder auf heute.
-const KOMP_POST_GAIN = 1.6;
-
-// Größter Ausschlag einer Welle aus Teiltönen (Index = Nummer des Teiltons; Sinus- und wahlweise
-// Kosinus-Anteile), über eine Periode abgetastet.
-export function wavePeak(sines, cosines = null, samples = 1024) {
+// Größter Ausschlag einer Welle aus Sinus-Teiltönen (Index = Nummer des Teiltons), über eine Periode abgetastet.
+export function wavePeak(amplitudes, samples = 1024) {
   let peak = 0;
   for (let i = 0; i < samples; i++) {
     const phase = (2 * Math.PI * i) / samples;
     let v = 0;
-    for (let k = 1; k < sines.length; k++) {
-      if (sines[k]) v += sines[k] * Math.sin(k * phase);
-      if (cosines?.[k]) v += cosines[k] * Math.cos(k * phase);
-    }
+    for (let k = 1; k < amplitudes.length; k++) if (amplitudes[k]) v += amplitudes[k] * Math.sin(k * phase);
     peak = Math.max(peak, Math.abs(v));
   }
   return peak;
 }
 
-// K7.1 Prototyp „Phasen“: Die Teiltöne bekommen Phasen nach Schroeder (für ungleich starke Teiltöne), damit
-// sich ihre Spitzen nicht addieren. Danach wird die Welle auf die Spitze der unveränderten Welle gebracht; sie
-// enthält dann mehr Energie, ohne Verzerrung. Liefert Sinus- und Kosinus-Anteile.
-export function spreadPhases(amplitudes) {
-  const total = amplitudes.reduce((sum, a) => sum + a * a, 0);
-  const sines = new Float32Array(amplitudes.length);
-  const cosines = new Float32Array(amplitudes.length);
-  if (total === 0) return { sines, cosines };
-
-  let phase = 0;
-  let cumulative = 0;
-  for (let k = 1; k < amplitudes.length; k++) {
-    phase -= 2 * Math.PI * cumulative;
-    cumulative += (amplitudes[k] * amplitudes[k]) / total;
-    sines[k] = amplitudes[k] * Math.cos(phase);
-    cosines[k] = amplitudes[k] * Math.sin(phase);
-  }
-  const scale = wavePeak(amplitudes) / wavePeak(sines, cosines);
-  for (let k = 1; k < amplitudes.length; k++) {
-    sines[k] *= scale;
-    cosines[k] *= scale;
-  }
-  return { sines, cosines };
-}
-
-// K7.1 Bass: Handylautsprecher geben unter etwa 200–300 Hz kaum etwas wieder. Bei tiefen Tönen werden Teiltöne
-// darunter geschwächt (linear mit der Frequenz) und Teiltöne von 300 bis 2000 Hz verstärkt, bis Faktor
-// BASS_MAX_BOOST bei 65 Hz Grundfrequenz. Zwischen 200 und 300 Hz geht es stufenlos über.
+// K7.1 Bass: Handylautsprecher geben unter etwa 200–300 Hz kaum etwas wieder, der Grundton tiefer Töne verbraucht
+// dort aber den meisten Spielraum. Bei Tönen unter 300 Hz werden Teiltöne unter 200 Hz geschwächt (linear mit der
+// Frequenz) und Teiltöne von 300 bis 2000 Hz verstärkt, bis Faktor BASS_MAX_BOOST bei 65 Hz Grundfrequenz; zwischen
+// 200 und 300 Hz stufenlos. Danach wird die Welle auf ihre bisherige Spitze gebracht. Das Ohr ergänzt den Grundton.
 const BASS_LOW = 200;
 const BASS_FROM = 300;
 const BASS_UNTIL = 2000;
 const BASS_MAX_BOOST = 3;
 
 function bassWeight(freq, baseFreq) {
-  if (baseFreq >= BASS_FROM) return 1;
   const boost = Math.min(BASS_MAX_BOOST,
     1 + (BASS_MAX_BOOST - 1) * Math.log2(BASS_FROM / baseFreq) / Math.log2(BASS_FROM / 65));
   if (freq < BASS_LOW) return freq / BASS_LOW;
@@ -70,8 +35,7 @@ function bassWeight(freq, baseFreq) {
   return 1;
 }
 
-// Gewichtet die Teiltöne für Handylautsprecher und bringt die Welle zurück auf ihre bisherige Spitze.
-function applyBass(amplitudes, baseFreq) {
+export function applyBass(amplitudes, baseFreq) {
   if (baseFreq >= BASS_FROM) return amplitudes;
   const before = wavePeak(amplitudes);
   for (let k = 1; k < amplitudes.length; k++) amplitudes[k] *= bassWeight(k * baseFreq, baseFreq);
@@ -126,7 +90,7 @@ export function harmonicAmplitudes(instrument, baseFreq, nyquist) {
     }
   }
 
-  return instrument.bass ? applyBass(amplitudes, baseFreq) : amplitudes;
+  return applyBass(amplitudes, baseFreq);
 }
 
 // Lautstärke einer Stimme zum Zeitpunkt t, berechnet aus dem geplanten Verlauf:
@@ -217,22 +181,6 @@ export class AudioEngine {
 
       this.master.connect(this.limiter);
       this.limiter.connect(this.ctx.destination);
-
-      // K7.1 Prototyp: zweite Kette für Instrumente mit `kette: "kompressor"`. Der Kompressor regelt früher und
-      // lässt langsamer los; er hebt den Pegel danach selbst wieder an, ohne die Welle zu verbiegen.
-      this.kompMaster = this.ctx.createGain();
-      this.kompMaster.gain.value = MASTER_GAIN;
-      this.kompLimiter = this.ctx.createDynamicsCompressor();
-      this.kompLimiter.threshold.value = KOMP_THRESHOLD;
-      this.kompLimiter.knee.value = 6.0;
-      this.kompLimiter.ratio.value = 20.0;
-      this.kompLimiter.attack.value = 0.003;
-      this.kompLimiter.release.value = KOMP_RELEASE;
-      this.kompPost = this.ctx.createGain();
-      this.kompPost.gain.value = KOMP_POST_GAIN;
-      this.kompMaster.connect(this.kompLimiter);
-      this.kompLimiter.connect(this.kompPost);
-      this.kompPost.connect(this.ctx.destination);
     }
 
     // Ein Anschlag während `silence` bricht das Anhalten ab (S19).
@@ -246,18 +194,11 @@ export class AudioEngine {
     }
   }
 
-  // Beide Ketten (K7.1): die bisherige und die mit stärkerem Kompressor.
-  masters() {
-    return [this.master, this.kompMaster];
-  }
-
   restoreMaster() {
-    for (const m of this.masters()) {
-      const g = m.gain;
-      g.cancelScheduledValues(0);
-      g.value = MASTER_GAIN;
-      g.setValueAtTime(MASTER_GAIN, this.ctx.currentTime);
-    }
+    const g = this.master.gain;
+    g.cancelScheduledValues(0);
+    g.value = MASTER_GAIN;
+    g.setValueAtTime(MASTER_GAIN, this.ctx.currentTime);
   }
 
   // S19 (Seite verborgen): blendet in 50 ms aus, beendet danach alle Stimmen sofort und hält die
@@ -266,12 +207,10 @@ export class AudioEngine {
   silence() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    for (const m of this.masters()) {
-      const g = m.gain;
-      g.cancelScheduledValues(t);
-      g.setValueAtTime(g.value, t);
-      g.linearRampToValueAtTime(0, t + 0.05);
-    }
+    const g = this.master.gain;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(0, t + 0.05);
 
     const token = {};
     this.silencing = token;
@@ -312,10 +251,8 @@ export class AudioEngine {
     let wave = this.waves.get(key);
     if (!wave) {
       const instrument = this.instruments[instrumentKey];
-      const amplitudes = harmonicAmplitudes(instrument, baseFreq, this.ctx.sampleRate / 2);
-      const { sines, cosines } = instrument.phasen
-        ? spreadPhases(amplitudes)
-        : { sines: amplitudes, cosines: new Float32Array(amplitudes.length) };
+      const sines = harmonicAmplitudes(instrument, baseFreq, this.ctx.sampleRate / 2);
+      const cosines = new Float32Array(sines.length);
       wave = this.ctx.createPeriodicWave(cosines, sines, { disableNormalization: true });
       this.waves.set(key, wave);
     }
@@ -328,7 +265,7 @@ export class AudioEngine {
     const instrumentKey = this.currentInstrument;
     const gain = this.ctx.createGain();
     gain.gain.value = 0;
-    gain.connect(this.instruments[instrumentKey].kette === "kompressor" ? this.kompMaster : this.master);
+    gain.connect(this.master);
 
     const osc = this.ctx.createOscillator();
     osc.setPeriodicWave(this.getWave(instrumentKey, baseFreq));

@@ -46,10 +46,3 @@ export const INSTRUMENTS = {
     ]
   }
 };
-
-// K7.1 Prototypen (zweite Runde), nur E-Piano: Bass für Handylautsprecher (`bass`), dazu versetzte Phasen
-// (`phasen`) oder ein stärkerer Kompressor (`kette: "kompressor"`). Werden nach dem Handytest entfernt oder zur Vorgabe.
-const piano = INSTRUMENTS.piano;
-INSTRUMENTS.piano_bass = { ...piano, name: "E-Piano (Bass)", bass: true };
-INSTRUMENTS.piano_phasen = { ...piano, name: "E-Piano (Phasen)", bass: true, phasen: true };
-INSTRUMENTS.piano_kompressor = { ...piano, name: "E-Piano (Kompressor)", bass: true, kette: "kompressor" };

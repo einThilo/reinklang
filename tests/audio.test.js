@@ -45,7 +45,7 @@ class FakeAudioContext {
 }
 globalThis.window = { AudioContext: FakeAudioContext };
 
-const { AudioEngine, harmonicAmplitudes, preferPlayback, wavePeak, spreadPhases } = await import("../js/audio.js");
+const { AudioEngine, harmonicAmplitudes, preferPlayback, wavePeak, applyBass } = await import("../js/audio.js");
 const { INSTRUMENTS } = await import("../js/instruments.js");
 
 test("preferPlayback: setzt die Audio-Sitzung auf playback, wo es sie gibt (Z13)", () => {
@@ -249,14 +249,12 @@ test("S19: silence blendet aus, beendet alle Stimmen und hält den Klang an; ens
 
   engine.silence();
   assert.deepEqual(engine.master.gain.calls.at(-1), ["linearRampToValueAtTime", 0, 0.05]);
-  assert.deepEqual(engine.kompMaster.gain.calls.at(-1), ["linearRampToValueAtTime", 0, 0.05]);
   engine.run();
 
   assert.ok(voices.every(voice => voice.finished && voice.osc.stopped !== null));
   assert.equal(engine.voiceAt(60), undefined);
   assert.equal(engine.ctx.state, "suspended");
   assert.equal(engine.master.gain.value, 0.6);
-  assert.equal(engine.kompMaster.gain.value, 0.6);
 
   engine.ensureStarted();
   assert.equal(engine.ctx.state, "running");
@@ -282,46 +280,36 @@ test("K8: doppelter Pegel mit hartem Begrenzer ab −12 dB", () => {
 });
 
 // --- K7.1 ---
-test("K7.1: Instrumente mit kette „kompressor“ gehen über den stärkeren Kompressor, die übrigen wie bisher", () => {
-  const engine = makeEngine("piano");
-  engine.noteOn(60, 261.63);
-  assert.deepEqual(engine.voiceAt(60).gain.connectedTo, [engine.master]);
-
-  engine.setInstrument("piano_kompressor");
-  engine.noteOn(62, 293.66);
-  assert.deepEqual(engine.voiceAt(62).gain.connectedTo, [engine.kompMaster]);
-  assert.equal(engine.kompLimiter.threshold.value, -24);
-});
-
-test("K7.1 Phasen: gleiche Teiltonstärken und gleiche Spitze, aber mehr Energie", () => {
-  const amplitudes = harmonicAmplitudes(INSTRUMENTS.piano_phasen, 130.8, 24000);
-  const { sines, cosines } = spreadPhases(amplitudes);
-  const energy = (s, c) => s.reduce((sum, v, k) => sum + v * v + (c ? c[k] * c[k] : 0), 0);
-  const ratios = [];
-  for (let k = 1; k < amplitudes.length; k++) {
-    if (amplitudes[k]) ratios.push(Math.hypot(sines[k], cosines[k]) / Math.abs(amplitudes[k]));
-  }
-  assert.ok(Math.max(...ratios) - Math.min(...ratios) < 1e-4);
-  assert.ok(Math.abs(wavePeak(sines, cosines) - wavePeak(amplitudes)) < 1e-3);
-  assert.ok(energy(sines, cosines) > energy(amplitudes) * 1.2);
-});
+// Gleich starke Teiltöne 1–20, damit die Gewichtung direkt ablesbar ist.
+function flat() {
+  const a = new Float32Array(21);
+  for (let k = 1; k <= 20; k++) a[k] = 1 / k;
+  return a;
+}
 
 test("K7.1 Bass: tiefer Ton mit schwächerem Grundton und stärkeren Obertönen, gleiche Spitze", () => {
-  const plain = harmonicAmplitudes(INSTRUMENTS.piano, 65.4, 24000);
-  const bass = harmonicAmplitudes(INSTRUMENTS.piano_bass, 65.4, 24000);
+  const plain = flat();
+  const bass = applyBass(flat(), 65.4);
   assert.ok(bass[1] / bass[5] < plain[1] / plain[5] / 2);
-  assert.ok(bass[5] > plain[5]);
+  assert.ok(bass[10] / bass[1] > plain[10] / plain[1] * 5);
   assert.ok(Math.abs(wavePeak(bass) - wavePeak(plain)) < 1e-3);
 });
 
 test("K7.1 Bass: Töne ab 300 Hz bleiben unverändert", () => {
-  const plain = harmonicAmplitudes(INSTRUMENTS.piano, 440, 24000);
-  const bass = harmonicAmplitudes(INSTRUMENTS.piano_bass, 440, 24000);
-  for (let k = 1; k < plain.length; k++) assert.ok(Math.abs(bass[k] - plain[k]) < 1e-6);
+  const plain = flat();
+  const bass = applyBass(flat(), 300);
+  for (let k = 1; k < plain.length; k++) assert.equal(bass[k], plain[k]);
+});
+
+test("K7.1 Bass: gilt für alle Instrumente", () => {
+  for (const instrument of Object.values(INSTRUMENTS)) {
+    const a = harmonicAmplitudes(instrument, 65.4, 24000);
+    assert.ok(Math.abs(a[1]) < Math.max(...Array.from(a.slice(2)).map(Math.abs)));
+  }
 });
 
 test("K7.1: Anschlag beginnt erst nach der Berechnung der Wellenform (sonst springt die Lautstärke)", () => {
-  const engine = makeEngine("piano_phasen");
+  const engine = makeEngine("piano");
   engine.ensureStarted();
   const getWave = engine.getWave.bind(engine);
   // Nur eine neu berechnete Wellenform kostet Zeit.
