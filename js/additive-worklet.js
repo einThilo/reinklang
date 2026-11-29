@@ -2,10 +2,9 @@
 // Die Stimmen steuert `audio.js` über Nachrichten (siehe `AdditiveBank.handle`); die Hüllkurve läuft hier.
 // Eine Stimme ist eine Liste von Teiltönen (Verhältnis zur Grundfrequenz, Stärke) mit einer Hüllkurve.
 
-const TABLE_SIZE = 4096;
-const SINE = new Float32Array(TABLE_SIZE + 1);
-for (let i = 0; i <= TABLE_SIZE; i++) SINE[i] = Math.sin((2 * Math.PI * i) / TABLE_SIZE);
-
+// Jeder Teilton ist ein Zeiger (re, im), der je Sample um seinen Winkel gedreht wird; der Sinus ist `im`.
+// Das ist schneller als eine Sinustabelle und bleibt bei jeder Frequenz genau. Rundungsfehler in der Länge des
+// Zeigers werden je Block korrigiert.
 const MIN_GAIN = 0.001;
 // Gleiche Zeitkonstante wie `retuneVoice` in audio.js (setTargetAtTime 0,01 s).
 const RETUNE_TIME = 0.01;
@@ -28,7 +27,8 @@ export class AdditiveBank {
         target: msg.frequency,
         ratios: Float32Array.from(msg.ratios),
         amps: Float32Array.from(msg.amps),
-        phases: new Float64Array(msg.ratios.length),
+        re: new Float64Array(msg.ratios.length).fill(1),
+        im: new Float64Array(msg.ratios.length),
         gain: 0,
         stage: "idle",
         step: 0,
@@ -108,20 +108,24 @@ export class AdditiveBank {
       const base = v.frequency / sr;
       sum.fill(0, 0, length);
 
-      const { ratios, amps, phases } = v;
+      const { ratios, amps, re, im } = v;
       for (let p = 0; p < ratios.length; p++) {
         const inc = ratios[p] * base;
         if (inc >= 0.5) continue;
         const amp = amps[p];
-        let phase = phases[p];
+        const c = Math.cos(2 * Math.PI * inc);
+        const d = Math.sin(2 * Math.PI * inc);
+        let x = re[p];
+        let y = im[p];
         for (let i = 0; i < length; i++) {
-          const x = phase * TABLE_SIZE;
-          const k = x | 0;
-          sum[i] += amp * (SINE[k] + (SINE[k + 1] - SINE[k]) * (x - k));
-          phase += inc;
-          if (phase >= 1) phase -= 1;
+          sum[i] += amp * y;
+          const x2 = x * c - y * d;
+          y = x * d + y * c;
+          x = x2;
         }
-        phases[p] = phase;
+        const norm = 1 / Math.sqrt(x * x + y * y);
+        re[p] = x * norm;
+        im[p] = y * norm;
       }
 
       for (let i = 0; i < length; i++) out[i] += sum[i] * env[i];

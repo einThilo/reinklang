@@ -338,13 +338,16 @@ test("K7.1: Anschlag beginnt erst nach der Berechnung der Wellenform (sonst spri
 });
 
 // --- K7.3 ---
-test("K7.3 additivePartials: dieselben Stärken wie die Wellenform, ohne leere, höchstens 64", () => {
+test("K7.3 additivePartials: dieselben Stärken wie die Wellenform, nur über −60 dB, höchstens 64", () => {
   const instrument = INSTRUMENTS.pianoAdditive;
   const amplitudes = harmonicAmplitudes(instrument, 65.4, 24000);
+  const max = Math.max(...Array.from(amplitudes, Math.abs));
   const { ratios, amps } = additivePartials(instrument, 65.4, 24000);
-  assert.ok(ratios.length > 0 && ratios.length <= MAX_ADDITIVE_PARTIALS);
+  assert.ok(ratios.length > 10 && ratios.length < 40 && ratios.length <= MAX_ADDITIVE_PARTIALS);
   ratios.forEach((k, i) => assert.equal(amps[i], amplitudes[k]));
-  assert.ok(amps.every(a => a !== 0));
+  assert.ok(amps.every(a => Math.abs(a) > 0.001 * max));
+  const dropped = Array.from(amplitudes).filter((a, k) => k > 0 && a !== 0 && !ratios.includes(k));
+  assert.ok(dropped.length > 0 && dropped.every(a => Math.abs(a) <= 0.001 * max));
 });
 
 test("K7.3: additive Stimmen steuern das Worklet; Nachrichten vor dem Laden werden nachgereicht", async () => {

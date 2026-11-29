@@ -136,17 +136,20 @@ function anchorGain(voice, current, t) {
   }
 }
 
-// K7.3 Prototyp additiv: höchstens so viele Teiltöne je Ton.
+// K7.3 Prototyp additiv: höchstens so viele Teiltöne je Ton, und nur solche über −60 dB des lautesten
+// (die Dreieck-Reihen ergeben viele unhörbar leise, die in der Sinusbank Rechenzeit kosten).
 export const MAX_ADDITIVE_PARTIALS = 64;
+const ADDITIVE_FLOOR = 0.001;
 const WORKLET_URL = new URL("./additive-worklet.js", import.meta.url);
 
-// Teiltöne für die Sinusbank: dieselben Stärken wie die Wellenform (mit Bassgewichtung), ohne leere Teiltöne.
+// Teiltöne für die Sinusbank: dieselben Stärken wie die Wellenform (mit Bassgewichtung), ohne leise.
 export function additivePartials(instrument, baseFreq, nyquist) {
   const amplitudes = harmonicAmplitudes(instrument, baseFreq, nyquist);
+  const floor = ADDITIVE_FLOOR * Math.max(...Array.from(amplitudes, Math.abs));
   const ratios = [];
   const amps = [];
   for (let k = 1; k < amplitudes.length && ratios.length < MAX_ADDITIVE_PARTIALS; k++) {
-    if (amplitudes[k] === 0) continue;
+    if (Math.abs(amplitudes[k]) <= floor) continue;
     ratios.push(k);
     amps.push(amplitudes[k]);
   }
