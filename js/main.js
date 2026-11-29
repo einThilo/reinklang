@@ -131,6 +131,11 @@ function init() {
     window.reinklangDiagnose.report("Wachhalten", () =>
       awake.supported ? (awake.isActive() ? "aktiv" : "nicht aktiv") : "hier nicht möglich (braucht https://)");
     window.reinklangDiagnose.report("Klang", () => (audioEngine.ctx ? audioEngine.ctx.state : "noch nicht angelegt"));
+    // K7.3: Last der additiven Sinusbank, je halbe Sekunde (Höchstwerte der Stimmen und Teiltöne darin).
+    window.reinklangDiagnose.report("Additiv", () => {
+      const m = audioEngine.additiveLoad;
+      return m ? `${Math.round(m.load * 100)} % Last, ${m.voices} Stimmen, ${m.partials} Teiltöne` : "keine Messung";
+    });
     window.reinklangDiagnose.report("Zoom", () => zoom.scale().toFixed(2));
     window.reinklangDiagnose.report("main.js", "gestartet");
   }

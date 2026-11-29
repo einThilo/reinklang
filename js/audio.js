@@ -219,12 +219,16 @@ export class AudioEngine {
   // Ohne `audioWorklet` (nur über https oder localhost) bleiben additive Instrumente stumm.
   startWorklet() {
     this.additive = null;
+    this.additiveLoad = null;
     this.additiveQueue = [];
     this.nextVoiceId = 1;
     if (!this.ctx.audioWorklet) return;
     this.ctx.audioWorklet.addModule(WORKLET_URL).then(() => {
       this.additive = new AudioWorkletNode(this.ctx, "additive", { numberOfInputs: 0, outputChannelCount: [1] });
       this.additive.connect(this.master);
+      this.additive.port.onmessage = event => {
+        if (event.data.type === "load") this.additiveLoad = event.data;
+      };
       for (const msg of this.additiveQueue.splice(0)) this.additive.port.postMessage(msg);
     }).catch(error => console.warn("Additive Klangerzeugung nicht verfügbar", error));
   }

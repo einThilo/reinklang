@@ -13,6 +13,9 @@ export class AdditiveBank {
   constructor(sampleRate) {
     this.sampleRate = sampleRate;
     this.voices = new Map();
+    // Dieselben Stimmen als Liste: Die Schleife im Block soll nichts anlegen (Müllsammlung im Audio-Thread).
+    this.list = [];
+    this.counted = { voices: 0, partials: 0 };
     this.sum = new Float32Array(128);
     this.env = new Float32Array(128);
   }
@@ -22,7 +25,8 @@ export class AdditiveBank {
   handle(msg) {
     const sr = this.sampleRate;
     if (msg.type === "create") {
-      this.voices.set(msg.id, {
+      this.handle({ type: "stop", id: msg.id });
+      const voice = {
         frequency: msg.frequency,
         target: msg.frequency,
         ratios: Float32Array.from(msg.ratios),
@@ -36,7 +40,9 @@ export class AdditiveBank {
         left: 0,
         sustain: 1,
         decay: 0
-      });
+      };
+      this.voices.set(msg.id, voice);
+      this.list.push(voice);
       return;
     }
     const v = this.voices.get(msg.id);
@@ -61,6 +67,7 @@ export class AdditiveBank {
       v.target = msg.frequency;
     } else if (msg.type === "stop") {
       this.voices.delete(msg.id);
+      this.list.splice(this.list.indexOf(v), 1);
     }
   }
 
@@ -94,16 +101,21 @@ export class AdditiveBank {
     return v.stage !== "idle" || env[0] > 0;
   }
 
-  // Addiert alle Stimmen in `out` (ein Block, Länge höchstens 128).
+  // Addiert alle Stimmen in `out` (ein Block, Länge höchstens 128). Die Zahl der klingenden Stimmen und der
+  // berechneten Teiltöne steht danach in `counted` (für die Lastanzeige).
   render(out) {
+    let voices = 0;
+    let partials = 0;
     const length = out.length;
     const sum = this.sum;
     const env = this.env;
     const sr = this.sampleRate;
     const glide = 1 - Math.exp(-length / (sr * RETUNE_TIME));
 
-    for (const v of this.voices.values()) {
+    for (let n = 0; n < this.list.length; n++) {
+      const v = this.list[n];
       if (!this.envelope(v, length)) continue;
+      voices++;
       v.frequency += (v.target - v.frequency) * glide;
       const base = v.frequency / sr;
       sum.fill(0, 0, length);
@@ -112,6 +124,7 @@ export class AdditiveBank {
       for (let p = 0; p < ratios.length; p++) {
         const inc = ratios[p] * base;
         if (inc >= 0.5) continue;
+        partials++;
         const amp = amps[p];
         const c = Math.cos(2 * Math.PI * inc);
         const d = Math.sin(2 * Math.PI * inc);
@@ -130,8 +143,16 @@ export class AdditiveBank {
 
       for (let i = 0; i < length; i++) out[i] += sum[i] * env[i];
     }
+    this.counted.voices = voices;
+    this.counted.partials = partials;
   }
 }
+
+// Lastanzeige (`?diagnose=1`): Anteil der Rechenzeit an der Klangdauer, alle halbe Sekunde an audio.js.
+// `performance.now` gibt es im Worklet nicht überall; `Date.now` zählt nur ganze Millisekunden, über viele
+// Blöcke gemittelt ergibt das trotzdem einen brauchbaren Wert.
+const now = globalThis.performance?.now ? () => globalThis.performance.now() : () => Date.now();
+const REPORT_SECONDS = 0.5;
 
 if (typeof AudioWorkletProcessor !== "undefined") {
   class AdditiveProcessor extends AudioWorkletProcessor {
@@ -139,12 +160,29 @@ if (typeof AudioWorkletProcessor !== "undefined") {
       super();
       this.bank = new AdditiveBank(sampleRate);
       this.port.onmessage = event => this.bank.handle(event.data);
+      this.busy = 0;
+      this.rendered = 0;
+      this.peak = { voices: 0, partials: 0 };
     }
 
     process(inputs, outputs) {
+      const start = now();
       const channels = outputs[0];
       this.bank.render(channels[0]);
+      const count = this.bank.counted;
       for (let c = 1; c < channels.length; c++) channels[c].set(channels[0]);
+
+      this.busy += now() - start;
+      this.rendered += channels[0].length;
+      this.peak.voices = Math.max(this.peak.voices, count.voices);
+      this.peak.partials = Math.max(this.peak.partials, count.partials);
+      if (this.rendered >= REPORT_SECONDS * sampleRate) {
+        const load = this.busy / (1000 * this.rendered / sampleRate);
+        this.port.postMessage({ type: "load", load, ...this.peak });
+        this.busy = 0;
+        this.rendered = 0;
+        this.peak = { voices: 0, partials: 0 };
+      }
       return true;
     }
   }

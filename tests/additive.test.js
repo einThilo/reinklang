@@ -92,7 +92,18 @@ test("K7.3 Sinusbank: Umstimmen gleitet zur neuen Frequenz; stop entfernt die St
 
   bank.handle({ type: "stop", id: 1 });
   assert.equal(bank.voices.size, 0);
+  assert.equal(bank.list.length, 0);
   assert.equal(peak(render(bank, 1)), 0);
+});
+
+test("K7.3 Sinusbank: render zählt klingende Stimmen und berechnete Teiltöne", () => {
+  const bank = bankWithVoice({ frequency: 1000, ratios: [1, 2, 30], amps: [1, 1, 1] });
+  bank.handle({ type: "create", id: 2, frequency: 500, ratios: [1], amps: [1] });
+  bank.render(new Float32Array(128));
+  assert.deepEqual(bank.counted, { voices: 0, partials: 0 });
+  bank.handle({ type: "on", id: 1, attack: 0.01, decay: 1, sustain: 1 });
+  bank.render(new Float32Array(128));
+  assert.deepEqual(bank.counted, { voices: 1, partials: 2 });   // 30 kHz entfällt
 });
 
 test("K7.3 Sinusbank: Teiltöne über der halben Abtastrate werden übersprungen", () => {
