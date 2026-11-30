@@ -6,6 +6,8 @@ const WORKLET_KINDS = { string: "pluck", bowed: "bow" };
 
 const MAX_HARMONIC = 128;
 const MIN_GAIN = 0.001;
+// K7.5: Verläufe mit kürzerem Anschlag (Sekunden) springen direkt auf ihren Gipfel.
+const SHORT_ATTACK = 0.01;
 // K8: doppelter Pegel gegenüber früher (0,3), damit es am Handy lauter ist; der Kompressor fängt ihn ab.
 const MASTER_GAIN = 0.6;
 
@@ -372,7 +374,9 @@ export class AudioEngine {
   // Oszillatoren, `followers` alle Werte, die beim Umstimmen mit der Grundfrequenz mitgehen ({ param, ratio }),
   // `curves` die Verläufe, die bei jedem Anschlag neu beginnen (Filter, Modulationsstärke).
   // `releaseEnd`: Ende des laufenden Ausklangs, null solange die Stimme nicht ausklingt.
-  createVoice(midi, baseFreq, t) {
+  // Die Knoten starten sofort und ohne geplante Zeit: Das Anlegen vieler Knoten dauert, eine vorher gelesene
+  // Startzeit läge danach schon in der Vergangenheit (K7.5). Der Anschlag wird erst danach geplant.
+  createVoice(midi, baseFreq) {
     const instrumentKey = this.currentInstrument;
     const instrument = this.instruments[instrumentKey];
     // K7.5: Saiten- und Streichstimmen laufen im Worklet und sind hier nur eine Nummer.
@@ -389,16 +393,16 @@ export class AudioEngine {
     };
     const addOsc = (ratio, target) => {
       const osc = this.ctx.createOscillator();
-      osc.frequency.setValueAtTime(baseFreq * ratio, t);
+      osc.frequency.value = baseFreq * ratio;
       osc.connect(target);
-      osc.start(t);
+      osc.start();
       voice.oscs.push(osc);
       voice.followers.push({ param: osc.frequency, ratio });
       return osc;
     };
 
     if (instrument.synthesis === "fm") {
-      this.buildFm(voice, instrument, baseFreq, t, addOsc);
+      this.buildFm(voice, instrument, baseFreq, addOsc);
     } else {
       let target = gain;
       if (instrument.synthesis === "subtractive") {
@@ -419,7 +423,7 @@ export class AudioEngine {
   // K7.5 FM: je Paar moduliert ein Sinus-Modulator die Frequenz eines Sinus-Trägers. Die Auslenkung in Hz ist
   // Modulatorfrequenz × Modulationsstärke (Index); der erste Faktor geht beim Umstimmen mit, der zweite hat einen
   // eigenen Verlauf. Teiltöne entstehen bei Träger ± k · Modulator. Bassgewichtung über ein Kuhschwanzfilter.
-  buildFm(voice, instrument, baseFreq, t, addOsc) {
+  buildFm(voice, instrument, baseFreq, addOsc) {
     const shelf = bassShelf(baseFreq, this.ctx.sampleRate);
     let sum = voice.gain;
     if (shelf.gainDb < -0.1) {
@@ -437,7 +441,7 @@ export class AudioEngine {
       const carrier = addOsc(pair.carrier, level);
 
       const depth = this.ctx.createGain();
-      depth.gain.setValueAtTime(baseFreq * pair.modulator, t);
+      depth.gain.value = baseFreq * pair.modulator;
       voice.followers.push({ param: depth.gain, ratio: pair.modulator });
       const index = this.ctx.createGain();
       index.gain.value = 0;
@@ -462,6 +466,8 @@ export class AudioEngine {
   // K7.5: Verläufe von Filter und Modulationsstärke beim Anschlag: in `attack` Sekunden auf `peak`, dann in etwa
   // `decay` Sekunden auf `sustain`. Filterwerte sind Vielfache der Grundfrequenz (mindestens `minHz`). Eine neue
   // Stimme beginnt bei `start`; setTargetAtTime geht vom aktuellen Wert aus, deshalb springt beim Neu-Anschlag nichts.
+  // Eine neue Stimme mit kurzem Anschlag (bis SHORT_ATTACK) springt direkt auf den Gipfel, damit er nicht übersprungen
+  // wird (K7.5).
   startCurves(voice, t, fresh) {
     const nyquist = this.ctx.sampleRate / 2;
     for (const { param, curve, unit, scale = 1 } of voice.curves) {
@@ -469,8 +475,12 @@ export class AudioEngine {
         ? Math.min(Math.max(v * voice.baseFrequency, curve.minHz ?? 20), 0.9 * nyquist)
         : v * scale;
       param.cancelScheduledValues(t);
-      if (fresh) param.setValueAtTime(value(curve.start ?? 0), t);
-      param.setTargetAtTime(value(curve.peak), t, Math.max(curve.attack, 0.001) / 3);
+      if (fresh && curve.attack <= SHORT_ATTACK) {
+        param.setValueAtTime(value(curve.peak), t);
+      } else {
+        if (fresh) param.setValueAtTime(value(curve.start ?? 0), t);
+        param.setTargetAtTime(value(curve.peak), t, Math.max(curve.attack, 0.001) / 3);
+      }
       param.setTargetAtTime(value(curve.sustain), t + curve.attack, Math.max(curve.decay, 0.001) / 3);
     }
   }
@@ -505,7 +515,7 @@ export class AudioEngine {
     // Eine neue Wellenform vor dem Lesen der Zeit berechnen: Das kann beim ersten Ton dauern, und ein
     // Anschlag, der dann schon in der Vergangenheit läge, springt sofort auf volle Lautstärke (Knacken, K7.1).
     if (this.instruments[this.currentInstrument].partialSeries) this.getWave(this.currentInstrument, frequency);
-    const t = this.ctx.currentTime;
+    const now = this.ctx.currentTime;
     let slots = this.voices.get(midi);
     if (!slots) {
       slots = { halte: undefined, spiel: undefined };
@@ -514,14 +524,17 @@ export class AudioEngine {
 
     let voice = slots[platz];
     const reusable = voice && (voice.releaseEnd === null ||
-      (t < voice.releaseEnd && voice.instrumentKey === this.currentInstrument));
+      (now < voice.releaseEnd && voice.instrumentKey === this.currentInstrument));
 
+    if (!reusable) {
+      voice = this.createVoice(midi, frequency);
+      slots[platz] = voice;
+    }
+    // Die Startzeit erst nach dem Anlegen der Knoten lesen, sonst springt die Lautstärke (Knacken, K7.5).
+    const t = this.ctx.currentTime;
     if (reusable) {
       voice.releaseEnd = null;
       this.retuneVoice(voice, frequency, t);
-    } else {
-      voice = this.createVoice(midi, frequency, t);
-      slots[platz] = voice;
     }
     const instrument = this.instruments[voice.instrumentKey];
     if (voice.worklet) {

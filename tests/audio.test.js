@@ -79,8 +79,8 @@ test("noteOn legt eine Stimme an; noteOff lässt sie ausklingen, danach wird sie
   const engine = makeEngine();
   engine.noteOn(60, 261);
   const voice = engine.voiceAt(60);
-  assert.equal(voice.osc.started, 0);
-  assert.deepEqual(voice.osc.frequency.calls[0], ["setValueAtTime", 261, 0]);
+  assert.notEqual(voice.osc.started, null);
+  assert.equal(voice.osc.frequency.value, 261);
 
   engine.ctx.currentTime = 2;
   engine.noteOff(60);
@@ -324,8 +324,8 @@ test("K7.1: Anschlag beginnt erst nach der Berechnung der Wellenform (sonst spri
 
   engine.noteOn(36, 65.4);
   const voice = engine.voiceAt(36);
-  assert.equal(voice.osc.started, 0.05);
   assert.equal(voice.envelope.startTime, 0.05);
+  assert.deepEqual(voice.gain.gain.calls.find(c => c[0] === "linearRampToValueAtTime").at(-1), 0.05 + INSTRUMENTS.piano.attackTime);
 });
 
 test("harmonicAmplitudes: Sägezahn hat alle Teiltöne mit 1/k, Rechteck nur ungerade (K7.5)", () => {
@@ -431,4 +431,22 @@ test("Streichmodell: Anschlag mit Bogen, Loslassen hebt den Bogen ab (K7.5)", ()
   engine.noteOff(48);
   const off = engine.stringQueue.at(-1);
   assert.equal(off.loss, INSTRUMENTS.streichCello.bowed.releaseLoss);
+});
+
+test("FM: Startzeit erst nach dem Anlegen der Knoten, Modulationsstärke bei kurzem Anschlag sofort auf dem Gipfel (K7.5)", () => {
+  const engine = makeEngine("fmEpiano");
+  engine.ensureStarted();
+  // Das Anlegen der Knoten kostet Zeit: Jeder Oszillator rückt die Uhr um 4 ms vor.
+  const create = engine.ctx.createOscillator.bind(engine.ctx);
+  engine.ctx.createOscillator = () => { engine.ctx.currentTime += 0.004; return create(); };
+  engine.noteOn(60, 400);
+  const voice = engine.voiceAt(60);
+  const t = engine.ctx.currentTime;
+  assert.equal(voice.envelope.startTime, t);
+  const gainTimes = voice.gain.gain.calls.filter(c => c[0] !== "cancelScheduledValues").map(c => c.at(-1));
+  assert.ok(gainTimes.every(time => time >= t), `Lautstärke vor ${t} geplant: ${gainTimes}`);
+  const pair = INSTRUMENTS.fmEpiano.pairs[0];
+  const index = voice.curves[0];
+  const set = index.param.calls.filter(c => c[0] === "setValueAtTime");
+  assert.deepEqual(set.at(-1), ["setValueAtTime", pair.index.peak * index.scale, t]);
 });
