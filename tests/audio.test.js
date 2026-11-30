@@ -466,7 +466,7 @@ test("FM: Startzeit erst nach dem Anlegen der Knoten, Modulationsstärke bei kur
   assert.deepEqual(set.at(-1), ["setValueAtTime", pair.index.peak * index.scale, t]);
 });
 
-test("Saitenmodell mit Haltepegel: Anschlag schickt Haltezeitpunkt und Haltedesign, Umstimmen beide (K7.5)", () => {
+test("Saitenmodell mit Haltepegel: Anschlag schickt Haltezeitpunkt, Loslassen die Ausklangzeit, frisch auf Wunsch (K7.5)", () => {
   const engine = makeEngine("saiteHarfe");
   engine.instruments = { ...INSTRUMENTS, test: { ...INSTRUMENTS.saiteHarfe, holdDb: -12, onsetTime: 0.008,
     excite: { contactKeyframes: { 100: 0.002, 1000: 0.0004 }, position: 0.12, amplitude: 0.5 } } };
@@ -475,11 +475,16 @@ test("Saitenmodell mit Haltepegel: Anschlag schickt Haltezeitpunkt und Haltedesi
   const on = engine.stringQueue.at(-1);
   const t60 = interpolateKeyframes(261.6, INSTRUMENTS.saiteHarfe.decayKeyframes);
   assert.equal(on.hold.after, Math.round(t60 * 12 / 60 * 48000));
-  assert.equal(on.hold.design.s, 0);
   assert.equal(on.onset, Math.round(0.008 * 48000));
   assert.ok(Math.abs(on.excite.contact - interpolateKeyframes(261.6, { 100: 0.002, 1000: 0.0004 })) < 1e-12);
   engine.retuneAllVoices(() => 270);
-  assert.equal(engine.stringQueue.at(-1).holdDesign.s, 0);
+  assert.equal(engine.stringQueue.at(-1).design.freq, 270);
+  assert.equal(on.restart, undefined);
+  engine.noteOff(60);
+  assert.equal(engine.stringQueue.at(-1).release, INSTRUMENTS.saiteHarfe.releaseTime);
+  engine.restrikeFresh = true;
+  engine.noteOn(60, 270);
+  assert.equal(engine.stringQueue.at(-1).restart, true);
   // Ohne Haltepegel bleibt alles wie bisher.
   engine.setInstrument("saiteHarfe");
   engine.noteOn(62, 293.7);

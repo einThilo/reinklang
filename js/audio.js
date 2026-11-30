@@ -265,6 +265,9 @@ export class AudioEngine {
     this.waves = new Map();
     this.designs = new Map();
 
+    // K7.5 Prototyp `?neuanschlag=frisch`: Neu-Anschlag aus dem Halten startet die Saite neu (main.js setzt das).
+    this.restrikeFresh = false;
+
     // Zeitgeber zum Beenden ausgeklungener Stimmen; in Tests ersetzbar.
     this.schedule = (fn, ms) => setTimeout(fn, ms);
   }
@@ -336,17 +339,6 @@ export class AudioEngine {
     return design;
   }
 
-  // K7.5 Haltedesign: Schleife ohne Tiefpass und fast ohne Verlust, Lautstärke und Klangfarbe bleiben stehen.
-  holdDesign(freq) {
-    const key = `halten:${freq}`;
-    let design = this.designs.get(key);
-    if (!design) {
-      design = designString(freq, this.ctx.sampleRate, { brightness: 1, t60: Infinity });
-      this.designs.set(key, design);
-    }
-    return design;
-  }
-
   // Anschlag einer Saiten- oder Streichstimme; eine klingende wird erneut gezupft bzw. weiter gestrichen.
   startWorkletVoice(voice, instrument, freq) {
     const sr = this.ctx.sampleRate;
@@ -363,11 +355,12 @@ export class AudioEngine {
       if (instrument.body) msg.body = bodyCoefficients(instrument.body, sr);
     } else {
       msg.excite = { ...excite, seed: voice.id * 7919 };
-      // Halten: Der Grundton klingt mit seiner Abklingzeit bis `holdDb` ab, dann friert der Ton ein.
+      // Halten: Der Grundton klingt mit seiner Abklingzeit bis `holdDb` ab, dann friert der Ton als Wellenform ein.
       if (instrument.holdDb) {
         const t60 = interpolateKeyframes(freq, instrument.decayKeyframes);
-        msg.hold = { after: Math.round(t60 * -instrument.holdDb / 60 * sr), design: this.holdDesign(freq) };
+        msg.hold = { after: Math.round(t60 * -instrument.holdDb / 60 * sr) };
       }
+      if (this.restrikeFresh) msg.restart = true;
       if (instrument.onsetTime) msg.onset = Math.round(instrument.onsetTime * sr);
     }
     this.post(msg);
@@ -525,10 +518,7 @@ export class AudioEngine {
   retuneVoice(voice, baseFreq, t) {
     voice.baseFrequency = baseFreq;
     if (voice.worklet) {
-      const instrument = this.instruments[voice.instrumentKey];
-      const msg = { type: "tune", id: voice.id, design: this.stringDesign(instrument, baseFreq) };
-      if (instrument.holdDb) msg.holdDesign = this.holdDesign(baseFreq);
-      this.post(msg);
+      this.post({ type: "tune", id: voice.id, design: this.stringDesign(this.instruments[voice.instrumentKey], baseFreq) });
       return;
     }
     for (const { param, ratio } of voice.followers) param.setTargetAtTime(baseFreq * ratio, t, 0.01);
@@ -645,7 +635,10 @@ export class AudioEngine {
       // Gezupft: die Schleife dämpft stärker (Abklingzeit = Ausklang); gestrichen: der Bogen hebt ab.
       const msg = { type: "off", id: voice.id };
       if (instrument.synthesis === "bowed") Object.assign(msg, { bowRelease: 0.05, loss: instrument.bowed.releaseLoss });
-      else msg.g = loopGain(this.stringDesign(instrument, voice.baseFrequency), voice.baseFrequency, this.ctx.sampleRate, instrument.releaseTime);
+      else {
+        msg.g = loopGain(this.stringDesign(instrument, voice.baseFrequency), voice.baseFrequency, this.ctx.sampleRate, instrument.releaseTime);
+        msg.release = instrument.releaseTime;
+      }
       this.post(msg);
       voice.releaseEnd = releaseEnd;
       this.scheduleFinish(voice);

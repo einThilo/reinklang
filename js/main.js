@@ -53,6 +53,7 @@ function init() {
   });
 
   const audioEngine = new AudioEngine(state.instrument);
+  audioEngine.restrikeFresh = options.neuanschlag === "frisch";
 
   const frequencyOf = midi => frequencyFromState(midi, state);
 

@@ -15,6 +15,18 @@ const DELAY_SIZE = 8192;
 const DELAY_MASK = DELAY_SIZE - 1;
 const FADE_SAMPLES = 256;
 const MAX_LOOP_GAIN = 0.99999;
+// K7.5 Halten: eine Periode als Wellenform mit so vielen Punkten; frischer Neu-Anschlag blendet sie so schnell aus.
+const TABLE_SIZE = 1024;
+const TABLE_MASK = TABLE_SIZE - 1;
+const RESTART_FADE = 0.005;
+
+// Kubische Hermite-Interpolation zwischen b und c (a und d sind die Nachbarn), t von 0 bis 1.
+function hermite(a, b, c, d, t) {
+  const c1 = 0.5 * (c - a);
+  const c2 = a - 2.5 * b + 2 * c - 0.5 * d;
+  const c3 = 0.5 * (d - a) + 1.5 * (b - c);
+  return ((c3 * t + c2) * t + c1) * t + b;
+}
 
 // Phasenverzögerung in Samples bei der Kreisfrequenz w (Bogenmaß je Sample).
 // Allpass erster Ordnung H = (c + z⁻¹) / (1 + c z⁻¹).
@@ -88,7 +100,7 @@ export function designString(freq, sampleRate, { brightness = 0.5, t60 = 3 } = {
   // |H|² = 1 − 2 s (1 − s)(1 − cos w) darf nicht unter (loss / MAX_LOOP_GAIN)² fallen.
   const limit = (1 - (loss / MAX_LOOP_GAIN) ** 2) / (2 * (1 - Math.cos(w)));
   const s = Math.max(0, Math.min(0.5 * (1 - brightness), limit < 0.25 ? (1 - Math.sqrt(Math.max(0, 1 - 4 * limit))) / 2 : 0.5));
-  const design = { ...splitDelay(sampleRate / freq, lowpassDelay(s, w), w), s };
+  const design = { ...splitDelay(sampleRate / freq, lowpassDelay(s, w), w), s, freq };
   design.g = Math.min(MAX_LOOP_GAIN, loss / lowpassMagnitude(s, w));
   return design;
 }
@@ -125,8 +137,11 @@ export class StringBank {
         b0: 1, b1: 0, b2: 0, a1: 0, a2: 0, x1: 0, x2: 0, y1: 0, y2: 0, dc: 0, dcPrev: 0,
         // Korpus (nur Streichmodell): zwei Biquads hintereinander, je b0 b1 b2 a1 a2 und x1 x2 y1 y2.
         hasBody: false, body: new Float64Array(10), bodyState: new Float64Array(8),
-        // Halten (K7.5): `holdLeft` Samples bis zum Einfrieren, dann `holdDesign`; `design` ist das normale.
-        holdLeft: 0, holding: false, design: null, holdDesign: null,
+        // Halten (K7.5): `holdLeft` Samples bis zum Einfrieren. Dann ruht die Schleife (`loopOn` false), und die Stimme
+        // spielt eine Periode aus `table` ab (`phase`, Schritt `inc`), mit Lautstärke `tableAmp`, je Sample mal
+        // `tableDecay`. `design` ist das zuletzt geschickte, für die Frequenz und das Zurückschalten.
+        holdLeft: 0, loopOn: true, design: null,
+        table: new Float32Array(TABLE_SIZE), phase: 0, inc: 0, tableAmp: 0, tableDecay: 1,
         // Weicher Einsatz einer neuen Stimme: `rise` steigt um `riseStep` je Sample auf 1.
         rise: 1, riseStep: 0,
         level: 1, fade: 1, fading: false
@@ -150,11 +165,12 @@ export class StringBank {
     return best;
   }
 
-  // Nachrichten: on { id, kind, design, shelf, body?, hold?, onset?, level, excite | bow }, tune { id, design, holdDesign? },
-  // off { id, g | bowRelease }, stop { id }. `design` aus designString/designBowed, `shelf` Koeffizienten des
-  // Kuhschwanzfilters, `body` zehn Koeffizienten der beiden Korpusfilter (b0 b1 b2 a1 a2 je Filter) oder nichts.
-  // `hold` { after, design }: nach `after` Samples friert der Ton ein (Schleife ohne Tiefpass, fast verlustfrei).
-  // `onset`: eine neue Stimme wird über so viele Samples eingeblendet.
+  // Nachrichten: on { id, kind, design, shelf, body?, hold?, onset?, restart?, level, excite | bow }, tune { id, design },
+  // off { id, g, release | bowRelease, loss }, stop { id }. `design` aus designString/designBowed, `shelf` Koeffizienten
+  // des Kuhschwanzfilters, `body` zehn Koeffizienten der beiden Korpusfilter (b0 b1 b2 a1 a2 je Filter) oder nichts.
+  // `hold` { after }: nach `after` Samples friert der Ton als Wellenform ein. `onset`: eine neue Stimme wird über so
+  // viele Samples eingeblendet. `restart`: ein Neu-Anschlag aus dem Halten startet die Saite neu, statt die gehaltene
+  // Schwingung anzuschlagen. `release`: Ausklangzeit in Sekunden für eine eingefrorene Stimme.
   handle(msg) {
     if (msg.type === "on") {
       let v = this.find(msg.id);
@@ -171,6 +187,10 @@ export class StringBank {
         v.bodyState.fill(0);
         v.rise = msg.onset > 0 ? 0 : 1;
         v.riseStep = msg.onset > 0 ? 1 / msg.onset : 0;
+        v.loopOn = true;
+        v.tableAmp = 0;
+      } else if (!v.loopOn) {
+        this.unfreeze(v, msg.restart, msg.design);
       }
       v.age = ++this.counter;
       v.fade = 1;
@@ -180,8 +200,6 @@ export class StringBank {
       v.hasBody = Boolean(msg.body);
       if (msg.body) v.body.set(msg.body);
       v.design = msg.design;
-      v.holding = false;
-      v.holdDesign = msg.hold ? msg.hold.design : null;
       v.holdLeft = msg.hold ? Math.max(1, msg.hold.after) : 0;
       this.applyDesign(v, msg.design);
       if (v.kind === "pluck") this.excite(v, msg.excite);
@@ -196,16 +214,15 @@ export class StringBank {
     if (!v) return;
     if (msg.type === "tune") {
       v.design = msg.design;
-      if (msg.holdDesign) v.holdDesign = msg.holdDesign;
-      this.applyDesign(v, v.holding ? v.holdDesign : v.design);
+      if (v.loopOn) this.applyDesign(v, v.design);
+      if (v.kind === "pluck") v.inc = TABLE_SIZE * v.design.freq / this.sampleRate;
     } else if (msg.type === "off") {
       if (v.kind === "pluck") {
         v.holdLeft = 0;
-        if (v.holding) {
-          v.holding = false;
-          this.applyDesign(v, v.design);
-        }
         v.g = msg.g;
+        if (v.tableAmp > 0 && msg.release > 0) {
+          v.tableDecay = Math.min(v.tableDecay, Math.pow(10, -3 / (msg.release * this.sampleRate)));
+        }
       }
       else {
         v.bowTarget = 0;
@@ -316,26 +333,85 @@ export class StringBank {
     out[i] += v.level * v.fade * v.rise * y;
   }
 
+  // Einfrieren: Die Schleife ist periodisch mit P = Abtastrate / Frequenz. Eine Periode wird mit Zwischenwerten
+  // abgegriffen, und zwar die vorletzte (die letzte reichte für die Interpolation bis in Ungeschriebenes). Ihr Anfang
+  // entspricht dem nächsten Sample, deshalb geht der Ton ohne Sprung weiter.
+  freeze(v) {
+    const P = this.sampleRate / v.design.freq;
+    const start = v.w - 2 * P;
+    const buf = v.buf;
+    for (let j = 0; j < TABLE_SIZE; j++) {
+      const pos = start + j * P / TABLE_SIZE;
+      const i = Math.floor(pos);
+      v.table[j] = hermite(buf[(i - 1) & DELAY_MASK], buf[i & DELAY_MASK], buf[(i + 1) & DELAY_MASK],
+        buf[(i + 2) & DELAY_MASK], pos - i);
+    }
+    v.phase = 0;
+    v.inc = TABLE_SIZE / P;
+    v.tableAmp = 1;
+    v.tableDecay = 1;
+    v.loopOn = false;
+  }
+
+  // Neu-Anschlag einer eingefrorenen Stimme. Weiter: Die Wellenform wird als Vergangenheit in die Schleife
+  // zurückgeschrieben, die Saite schwingt weiter und wird angeschlagen. Neu (`restart`): Die Schleife beginnt leer,
+  // die Wellenform wird in RESTART_FADE ausgeblendet.
+  unfreeze(v, restart, design) {
+    const buf = v.buf;
+    if (restart) {
+      buf.fill(0);
+      v.apX = v.apY = v.prev = 0;
+      v.tableDecay = Math.pow(10, -3 / (RESTART_FADE * this.sampleRate));
+    } else {
+      const inc = TABLE_SIZE * design.freq / this.sampleRate;
+      const count = Math.min(2 * design.N + 4, DELAY_SIZE - 1);
+      for (let k = 1; k <= count; k++) buf[(v.w - k) & DELAY_MASK] = v.tableAmp * this.tableAt(v, v.phase - k * inc);
+      v.apX = buf[(v.w - 1 - design.N) & DELAY_MASK];
+      v.apY = v.apX;
+      v.prev = v.apY;
+      v.tableAmp = 0;
+    }
+    v.loopOn = true;
+  }
+
+  tableAt(v, phase) {
+    const t = v.table;
+    const p = ((phase % TABLE_SIZE) + TABLE_SIZE) % TABLE_SIZE;
+    const i = Math.floor(p);
+    return hermite(t[(i - 1) & TABLE_MASK], t[i & TABLE_MASK], t[(i + 1) & TABLE_MASK], t[(i + 2) & TABLE_MASK], p - i);
+  }
+
   pluck(v, out) {
     if (v.holdLeft > 0) {
       v.holdLeft -= out.length;
       if (v.holdLeft <= 0) {
         v.holdLeft = 0;
-        v.holding = true;
-        this.applyDesign(v, v.holdDesign);
+        this.freeze(v);
       }
     }
     const buf = v.buf;
     for (let i = 0; i < out.length && v.active; i++) {
-      const x = buf[(v.w - v.N) & DELAY_MASK];
-      // Stimm-Allpass: y = η x + x₁ − η y₁.
-      const t = v.eta * x + v.apX - v.eta * v.apY;
-      v.apX = x;
-      v.apY = t;
-      const z = v.g * ((1 - v.s) * t + v.s * v.prev);
-      v.prev = t;
-      buf[v.w & DELAY_MASK] = z;
-      v.w = (v.w + 1) & DELAY_MASK;
+      let z = 0;
+      if (v.loopOn) {
+        const x = buf[(v.w - v.N) & DELAY_MASK];
+        // Stimm-Allpass: y = η x + x₁ − η y₁.
+        const t = v.eta * x + v.apX - v.eta * v.apY;
+        v.apX = x;
+        v.apY = t;
+        z = v.g * ((1 - v.s) * t + v.s * v.prev);
+        v.prev = t;
+        buf[v.w & DELAY_MASK] = z;
+        v.w = (v.w + 1) & DELAY_MASK;
+      }
+      if (v.tableAmp > 0) {
+        const tb = v.table;
+        const k = v.phase | 0;
+        z += v.tableAmp * hermite(tb[(k - 1) & TABLE_MASK], tb[k], tb[(k + 1) & TABLE_MASK], tb[(k + 2) & TABLE_MASK], v.phase - k);
+        v.phase += v.inc;
+        if (v.phase >= TABLE_SIZE) v.phase -= TABLE_SIZE;
+        v.tableAmp *= v.tableDecay;
+        if (v.tableAmp < 1e-6) v.tableAmp = 0;
+      }
       this.emit(v, z, out, i);
     }
   }

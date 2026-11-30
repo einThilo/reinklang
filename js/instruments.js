@@ -234,7 +234,7 @@ export const INSTRUMENTS = {
   },
 
   saiteHarfeHalten: {
-    name: "Harfe gehalten −12 dB (Saitenmodell)",
+    name: "Harfe gehalten (Saitenmodell)",
     synthesis: "string",
     level: 1,
     brightness: 0.45,
@@ -246,7 +246,7 @@ export const INSTRUMENTS = {
 
   // Klavier im Saitenmodell. `excite.contactKeyframes`: Hammer statt Rauschstoß, Kontaktzeit in Sekunden je Frequenz
   // (tief länger, weicher). `holdDb`: Der Grundton klingt bis zu diesem Pegel unter dem Anschlag ab, dann friert der
-  // Ton ein, bis man loslässt. `onsetTime`: Eine neue Stimme wird so lange eingeblendet (weicher Einsatz).
+  // Ton als Wellenform ein, bis man loslässt. `onsetTime`: Eine neue Stimme wird so lange eingeblendet (weicher Einsatz).
   klavierWeich: {
     name: "Klavier weich (Saitenmodell)",
     synthesis: "string",
@@ -257,7 +257,7 @@ export const INSTRUMENTS = {
     releaseTime: 0.4
   },
   klavierWeichHalten: {
-    name: "Klavier weich gehalten −12 dB (Saitenmodell)",
+    name: "Klavier weich gehalten (Saitenmodell)",
     synthesis: "string",
     level: 1,
     brightness: 0.5,
@@ -273,40 +273,11 @@ export const INSTRUMENTS = {
     brightness: 0.5,
     decayKeyframes: { 100: 12, 1000: 7, 3000: 4 },
     excite: { contactKeyframes: { 65: 0.003, 260: 0.0012, 1000: 0.0004, 4000: 0.00012 }, position: 0.12, amplitude: 0.5 },
+    onsetTime: 0.008,
     releaseTime: 0.4
   },
-  klavierHammerHalten6: {
-    name: "Klavier Hammer gehalten −6 dB (Saitenmodell)",
-    synthesis: "string",
-    level: 1,
-    brightness: 0.5,
-    decayKeyframes: { 100: 12, 1000: 7, 3000: 4 },
-    excite: { contactKeyframes: { 65: 0.003, 260: 0.0012, 1000: 0.0004, 4000: 0.00012 }, position: 0.12, amplitude: 0.5 },
-    holdDb: -6,
-    releaseTime: 0.4
-  },
-  klavierHammerHalten12: {
-    name: "Klavier Hammer gehalten −12 dB (Saitenmodell)",
-    synthesis: "string",
-    level: 1,
-    brightness: 0.5,
-    decayKeyframes: { 100: 12, 1000: 7, 3000: 4 },
-    excite: { contactKeyframes: { 65: 0.003, 260: 0.0012, 1000: 0.0004, 4000: 0.00012 }, position: 0.12, amplitude: 0.5 },
-    holdDb: -12,
-    releaseTime: 0.4
-  },
-  klavierHammerHalten20: {
-    name: "Klavier Hammer gehalten −20 dB (Saitenmodell)",
-    synthesis: "string",
-    level: 1,
-    brightness: 0.5,
-    decayKeyframes: { 100: 12, 1000: 7, 3000: 4 },
-    excite: { contactKeyframes: { 65: 0.003, 260: 0.0012, 1000: 0.0004, 4000: 0.00012 }, position: 0.12, amplitude: 0.5 },
-    holdDb: -20,
-    releaseTime: 0.4
-  },
-  klavierHammerHalten12Weich: {
-    name: "Klavier Hammer gehalten −12 dB, weicher Einsatz (Saitenmodell)",
+  klavierHammerHalten: {
+    name: "Klavier Hammer gehalten (Saitenmodell)",
     synthesis: "string",
     level: 1,
     brightness: 0.5,
