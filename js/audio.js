@@ -221,6 +221,27 @@ function anchorGain(voice, current, t) {
   }
 }
 
+// K7.5 Anregung des Saitenmodells für eine Frequenz: `contactKeyframes` (Hammer) wird zur Kontaktzeit `contact`.
+export function exciteFor(excite, freq) {
+  const { contactKeyframes, ...rest } = excite;
+  return contactKeyframes ? { ...rest, contact: interpolateKeyframes(freq, contactKeyframes) } : rest;
+}
+
+// Stärke je Teilton k der Anregung, für den Bassausgleich: Rauschstoß nach dem zweifachen Tiefpass (Grenze
+// `harmonics`), Hammer als Hann-Stoß der Breite T (höchstens eine halbe Schwingungsdauer): |sinc(x) / (1 − x²)|, x = k·f·T.
+export function exciteSpectrum(excite, freq) {
+  if (excite.contact > 0) {
+    const T = Math.min(excite.contact, 0.5 / freq);
+    return k => {
+      const x = k * freq * T;
+      if (Math.abs(x - 1) < 1e-6) return 0.5;
+      return Math.abs(Math.sin(Math.PI * x) / (Math.PI * x) / (1 - x * x));
+    };
+  }
+  const h = excite.harmonics ?? 8;
+  return k => 1 / (1 + (k / h) ** 2);
+}
+
 // Plätze je Taste (K6): die Haltestimme und eine zusätzliche Spielstimme.
 export const PLAETZE = ["halte", "spiel"];
 
@@ -315,12 +336,22 @@ export class AudioEngine {
     return design;
   }
 
+  // K7.5 Haltedesign: Schleife ohne Tiefpass und fast ohne Verlust, Lautstärke und Klangfarbe bleiben stehen.
+  holdDesign(freq) {
+    const key = `halten:${freq}`;
+    let design = this.designs.get(key);
+    if (!design) {
+      design = designString(freq, this.ctx.sampleRate, { brightness: 1, t60: Infinity });
+      this.designs.set(key, design);
+    }
+    return design;
+  }
+
   // Anschlag einer Saiten- oder Streichstimme; eine klingende wird erneut gezupft bzw. weiter gestrichen.
   startWorkletVoice(voice, instrument, freq) {
     const sr = this.ctx.sampleRate;
-    // Gezupft: Spektrum des Rauschstoßes nach dem zweifachen Tiefpass (Grenze `harmonics`).
-    const h = instrument.excite?.harmonics;
-    const shelf = h ? bassShelf(freq, sr, k => 1 / (1 + (k / h) ** 2)) : bassShelf(freq, sr);
+    const excite = instrument.excite && exciteFor(instrument.excite, freq);
+    const shelf = excite ? bassShelf(freq, sr, exciteSpectrum(excite, freq)) : bassShelf(freq, sr);
     const msg = {
       type: "on", id: voice.id, kind: WORKLET_KINDS[instrument.synthesis],
       design: this.stringDesign(instrument, freq),
@@ -331,7 +362,13 @@ export class AudioEngine {
       msg.bow = { slope: instrument.bowed.slope, velocity: instrument.bowed.velocity, attack: instrument.attackTime };
       if (instrument.body) msg.body = bodyCoefficients(instrument.body, sr);
     } else {
-      msg.excite = { ...instrument.excite, seed: voice.id * 7919 };
+      msg.excite = { ...excite, seed: voice.id * 7919 };
+      // Halten: Der Grundton klingt mit seiner Abklingzeit bis `holdDb` ab, dann friert der Ton ein.
+      if (instrument.holdDb) {
+        const t60 = interpolateKeyframes(freq, instrument.decayKeyframes);
+        msg.hold = { after: Math.round(t60 * -instrument.holdDb / 60 * sr), design: this.holdDesign(freq) };
+      }
+      if (instrument.onsetTime) msg.onset = Math.round(instrument.onsetTime * sr);
     }
     this.post(msg);
   }
@@ -488,7 +525,10 @@ export class AudioEngine {
   retuneVoice(voice, baseFreq, t) {
     voice.baseFrequency = baseFreq;
     if (voice.worklet) {
-      this.post({ type: "tune", id: voice.id, design: this.stringDesign(this.instruments[voice.instrumentKey], baseFreq) });
+      const instrument = this.instruments[voice.instrumentKey];
+      const msg = { type: "tune", id: voice.id, design: this.stringDesign(instrument, baseFreq) };
+      if (instrument.holdDb) msg.holdDesign = this.holdDesign(baseFreq);
+      this.post(msg);
       return;
     }
     for (const { param, ratio } of voice.followers) param.setTargetAtTime(baseFreq * ratio, t, 0.01);

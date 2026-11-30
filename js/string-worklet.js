@@ -87,7 +87,7 @@ export function designString(freq, sampleRate, { brightness = 0.5, t60 = 3 } = {
   const loss = Math.pow(10, -3 / (freq * t60));
   // |H|² = 1 − 2 s (1 − s)(1 − cos w) darf nicht unter (loss / MAX_LOOP_GAIN)² fallen.
   const limit = (1 - (loss / MAX_LOOP_GAIN) ** 2) / (2 * (1 - Math.cos(w)));
-  const s = Math.min(0.5 * (1 - brightness), limit < 0.25 ? (1 - Math.sqrt(1 - 4 * limit)) / 2 : 0.5);
+  const s = Math.max(0, Math.min(0.5 * (1 - brightness), limit < 0.25 ? (1 - Math.sqrt(Math.max(0, 1 - 4 * limit))) / 2 : 0.5));
   const design = { ...splitDelay(sampleRate / freq, lowpassDelay(s, w), w), s };
   design.g = Math.min(MAX_LOOP_GAIN, loss / lowpassMagnitude(s, w));
   return design;
@@ -125,6 +125,10 @@ export class StringBank {
         b0: 1, b1: 0, b2: 0, a1: 0, a2: 0, x1: 0, x2: 0, y1: 0, y2: 0, dc: 0, dcPrev: 0,
         // Korpus (nur Streichmodell): zwei Biquads hintereinander, je b0 b1 b2 a1 a2 und x1 x2 y1 y2.
         hasBody: false, body: new Float64Array(10), bodyState: new Float64Array(8),
+        // Halten (K7.5): `holdLeft` Samples bis zum Einfrieren, dann `holdDesign`; `design` ist das normale.
+        holdLeft: 0, holding: false, design: null, holdDesign: null,
+        // Weicher Einsatz einer neuen Stimme: `rise` steigt um `riseStep` je Sample auf 1.
+        rise: 1, riseStep: 0,
         level: 1, fade: 1, fading: false
       });
     }
@@ -146,9 +150,11 @@ export class StringBank {
     return best;
   }
 
-  // Nachrichten: on { id, kind, design, shelf, body?, level, excite | bow }, tune { id, design }, off { id, g | bowRelease },
-  // stop { id }. `design` aus designString/designBowed, `shelf` Koeffizienten des Kuhschwanzfilters, `body` zehn
-  // Koeffizienten der beiden Korpusfilter (b0 b1 b2 a1 a2 je Filter) oder nichts.
+  // Nachrichten: on { id, kind, design, shelf, body?, hold?, onset?, level, excite | bow }, tune { id, design, holdDesign? },
+  // off { id, g | bowRelease }, stop { id }. `design` aus designString/designBowed, `shelf` Koeffizienten des
+  // Kuhschwanzfilters, `body` zehn Koeffizienten der beiden Korpusfilter (b0 b1 b2 a1 a2 je Filter) oder nichts.
+  // `hold` { after, design }: nach `after` Samples friert der Ton ein (Schleife ohne Tiefpass, fast verlustfrei).
+  // `onset`: eine neue Stimme wird über so viele Samples eingeblendet.
   handle(msg) {
     if (msg.type === "on") {
       let v = this.find(msg.id);
@@ -163,6 +169,8 @@ export class StringBank {
         v.apX = v.apY = v.prev = v.lp = v.bow = 0;
         v.x1 = v.x2 = v.y1 = v.y2 = v.dc = v.dcPrev = 0;
         v.bodyState.fill(0);
+        v.rise = msg.onset > 0 ? 0 : 1;
+        v.riseStep = msg.onset > 0 ? 1 / msg.onset : 0;
       }
       v.age = ++this.counter;
       v.fade = 1;
@@ -171,6 +179,10 @@ export class StringBank {
       Object.assign(v, msg.shelf);
       v.hasBody = Boolean(msg.body);
       if (msg.body) v.body.set(msg.body);
+      v.design = msg.design;
+      v.holding = false;
+      v.holdDesign = msg.hold ? msg.hold.design : null;
+      v.holdLeft = msg.hold ? Math.max(1, msg.hold.after) : 0;
       this.applyDesign(v, msg.design);
       if (v.kind === "pluck") this.excite(v, msg.excite);
       else {
@@ -183,9 +195,18 @@ export class StringBank {
     const v = this.find(msg.id);
     if (!v) return;
     if (msg.type === "tune") {
-      this.applyDesign(v, msg.design);
+      v.design = msg.design;
+      if (msg.holdDesign) v.holdDesign = msg.holdDesign;
+      this.applyDesign(v, v.holding ? v.holdDesign : v.design);
     } else if (msg.type === "off") {
-      if (v.kind === "pluck") v.g = msg.g;
+      if (v.kind === "pluck") {
+        v.holdLeft = 0;
+        if (v.holding) {
+          v.holding = false;
+          this.applyDesign(v, v.design);
+        }
+        v.g = msg.g;
+      }
       else {
         v.bowTarget = 0;
         v.bowStep = -v.bow / Math.max(1, Math.round(msg.bowRelease * this.sampleRate));
@@ -214,22 +235,29 @@ export class StringBank {
   // fallen die Teiltöne etwa mit 1/n² ab wie bei einer gezupften Saite), mit einem Kammfilter für den Zupfort
   // (`position`, Anteil der Saite) und auf den Effektivwert `amplitude` gebracht, damit jede Tonhöhe gleich laut
   // beginnt. Er wird zum Inhalt der Schleife addiert, ein erneuter Anschlag klingt weiter.
-  excite(v, { harmonics = 8, position = 0.2, amplitude = 0.5, seed = 1 }) {
-    let state = seed >>> 0 || 1;
+  // K7.5 Hammer: Mit `contact` (Kontaktzeit in Sekunden) ist der Stoß statt Rauschen ein glatter Buckel (Hann-Fenster)
+  // dieser Breite, höchstens eine halbe Schwingungsdauer. Je breiter, desto weicher; jeder Anschlag klingt gleich.
+  excite(v, { harmonics = 8, position = 0.2, amplitude = 0.5, seed = 1, contact = 0 }) {
     const len = v.N;
     const noise = v.buf2;
-    for (let i = 0; i < len; i++) {
-      state = (state * 1664525 + 1013904223) >>> 0;
-      noise[i] = state / 2147483648 - 1;
-    }
-    // Einpolig, im Kreis über die Schwingungsdauer: der erste Durchgang wärmt das Filter an.
-    const cutoff = Math.min(harmonics * this.sampleRate / len, 0.45 * this.sampleRate);
-    const p = Math.exp(-2 * Math.PI * cutoff / this.sampleRate);
-    for (let pass = 0; pass < 2; pass++) {
-      let lp = 0;
-      for (let i = 0; i < 2 * len; i++) {
-        lp = (1 - p) * noise[i % len] + p * lp;
-        if (i >= len) noise[i - len] = lp;
+    if (contact > 0) {
+      const width = Math.max(2, Math.min(Math.round(contact * this.sampleRate), Math.floor(len / 2)));
+      for (let i = 0; i < len; i++) noise[i] = i < width ? 0.5 - 0.5 * Math.cos(2 * Math.PI * i / width) : 0;
+    } else {
+      let state = seed >>> 0 || 1;
+      for (let i = 0; i < len; i++) {
+        state = (state * 1664525 + 1013904223) >>> 0;
+        noise[i] = state / 2147483648 - 1;
+      }
+      // Einpolig, im Kreis über die Schwingungsdauer: der erste Durchgang wärmt das Filter an.
+      const cutoff = Math.min(harmonics * this.sampleRate / len, 0.45 * this.sampleRate);
+      const p = Math.exp(-2 * Math.PI * cutoff / this.sampleRate);
+      for (let pass = 0; pass < 2; pass++) {
+        let lp = 0;
+        for (let i = 0; i < 2 * len; i++) {
+          lp = (1 - p) * noise[i % len] + p * lp;
+          if (i >= len) noise[i - len] = lp;
+        }
       }
     }
     let mean = 0;
@@ -284,10 +312,19 @@ export class StringBank {
         return;
       }
     }
-    out[i] += v.level * v.fade * y;
+    if (v.rise < 1) v.rise = Math.min(1, v.rise + v.riseStep);
+    out[i] += v.level * v.fade * v.rise * y;
   }
 
   pluck(v, out) {
+    if (v.holdLeft > 0) {
+      v.holdLeft -= out.length;
+      if (v.holdLeft <= 0) {
+        v.holdLeft = 0;
+        v.holding = true;
+        this.applyDesign(v, v.holdDesign);
+      }
+    }
     const buf = v.buf;
     for (let i = 0; i < out.length && v.active; i++) {
       const x = buf[(v.w - v.N) & DELAY_MASK];

@@ -47,7 +47,7 @@ class FakeAudioContext {
 globalThis.window = { AudioContext: FakeAudioContext };
 
 const { AudioEngine, harmonicAmplitudes, preferPlayback, wavePeak, applyBass, bassShelf, lowShelfCoefficients,
-  biquadMagnitude, bodyCoefficients } = await import("../js/audio.js");
+  biquadMagnitude, bodyCoefficients, interpolateKeyframes, exciteSpectrum } = await import("../js/audio.js");
 const { INSTRUMENTS } = await import("../js/instruments.js");
 
 test("preferPlayback: setzt die Audio-Sitzung auf playback, wo es sie gibt (Z13)", () => {
@@ -464,4 +464,32 @@ test("FM: Startzeit erst nach dem Anlegen der Knoten, Modulationsstärke bei kur
   const index = voice.curves[0];
   const set = index.param.calls.filter(c => c[0] === "setValueAtTime");
   assert.deepEqual(set.at(-1), ["setValueAtTime", pair.index.peak * index.scale, t]);
+});
+
+test("Saitenmodell mit Haltepegel: Anschlag schickt Haltezeitpunkt und Haltedesign, Umstimmen beide (K7.5)", () => {
+  const engine = makeEngine("saiteHarfe");
+  engine.instruments = { ...INSTRUMENTS, test: { ...INSTRUMENTS.saiteHarfe, holdDb: -12, onsetTime: 0.008,
+    excite: { contactKeyframes: { 100: 0.002, 1000: 0.0004 }, position: 0.12, amplitude: 0.5 } } };
+  engine.setInstrument("test");
+  engine.noteOn(60, 261.6);
+  const on = engine.stringQueue.at(-1);
+  const t60 = interpolateKeyframes(261.6, INSTRUMENTS.saiteHarfe.decayKeyframes);
+  assert.equal(on.hold.after, Math.round(t60 * 12 / 60 * 48000));
+  assert.equal(on.hold.design.s, 0);
+  assert.equal(on.onset, Math.round(0.008 * 48000));
+  assert.ok(Math.abs(on.excite.contact - interpolateKeyframes(261.6, { 100: 0.002, 1000: 0.0004 })) < 1e-12);
+  engine.retuneAllVoices(() => 270);
+  assert.equal(engine.stringQueue.at(-1).holdDesign.s, 0);
+  // Ohne Haltepegel bleibt alles wie bisher.
+  engine.setInstrument("saiteHarfe");
+  engine.noteOn(62, 293.7);
+  assert.equal(engine.stringQueue.at(-1).hold, undefined);
+});
+
+test("exciteSpectrum: Hammer als Hann-Stoß, flach bei kleinen x, Nullstelle bei x = 2 (K7.5)", () => {
+  const f = 100;
+  const s = exciteSpectrum({ contact: 0.002 }, f);   // x = k · 0,2
+  assert.ok(Math.abs(s(0.001) - 1) < 1e-3);
+  assert.ok(Math.abs(s(5) - 0.5) < 1e-9);            // x = 1
+  assert.ok(s(10) < 1e-9);                           // x = 2
 });

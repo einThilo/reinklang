@@ -4,7 +4,7 @@ import { StringBank, designString, designBowed, partialFrequency, MAX_VOICES } f
 import { INSTRUMENTS } from "../js/instruments.js";
 
 globalThis.window ??= {};
-const { bodyCoefficients } = await import("../js/audio.js");
+const { bodyCoefficients, exciteFor } = await import("../js/audio.js");
 
 const SR = 48000;
 const FLAT = { b0: 1, b1: 0, b2: 0, a1: 0, a2: 0 };
@@ -106,7 +106,7 @@ test("Saiten- und Streichinstrumente: Pegel je Ton wie bei den übrigen, Spitze 
     for (const freq of [110, 440, 1500]) {
       const bank = new StringBank(SR);
       if (inst.synthesis === "string") {
-        bank.handle({ type: "on", id: 1, kind: "pluck", shelf: FLAT, level: inst.level, excite: { ...inst.excite, seed: 3 },
+        bank.handle({ type: "on", id: 1, kind: "pluck", shelf: FLAT, level: inst.level, excite: { ...exciteFor(inst.excite, freq), seed: 3 },
           design: designString(freq, SR, { brightness: inst.brightness, t60: 3 }) });
       } else {
         bank.handle({ type: "on", id: 1, kind: "bow", shelf: FLAT, level: inst.level, design: designBowed(freq, SR, inst.bowed),
@@ -151,4 +151,69 @@ test("StringBank: sind alle Stimmen belegt, wird die älteste ausklingende erset
   assert.equal(bank.find(10), null);
   assert.ok(bank.find(999));
   assert.ok(bank.find(1));
+});
+
+// K7.5 Halten: Nach `hold.after` Samples läuft die Schleife mit dem Haltedesign (verlustfrei) weiter.
+function holdPluck(bank, freq, after) {
+  bank.handle({ type: "on", id: 1, kind: "pluck", shelf: FLAT, level: 1,
+    design: designString(freq, SR, { brightness: 0.5, t60: 2 }),
+    hold: { after, design: designString(freq, SR, { brightness: 1, t60: Infinity }) },
+    excite: { contact: 0.001, position: 0.12, amplitude: 0.5 } });
+}
+const rmsOf = (x, a, b) => Math.sqrt(x.subarray(a * SR, b * SR).reduce((s, v) => s + v * v, 0) / ((b - a) * SR));
+
+test("Halten: der Ton friert nach `after` ein und bleibt auf der Tonhöhe; ohne Halten klingt er ab (K7.5)", () => {
+  const held = new StringBank(SR);
+  holdPluck(held, 220, 0.4 * SR);
+  const x = render(held, 3);
+  assert.ok(Math.abs(rmsOf(x, 2.5, 3) / rmsOf(x, 1, 1.5) - 1) < 0.03);
+  assert.ok(Math.abs(cents(measure(x, 2 * SR, 220), 220)) < 0.5);
+  const free = new StringBank(SR);
+  free.handle({ type: "on", id: 1, kind: "pluck", shelf: FLAT, level: 1, design: designString(220, SR, { brightness: 0.5, t60: 2 }),
+    excite: { contact: 0.001, position: 0.12, amplitude: 0.5 } });
+  const y = render(free, 3);
+  assert.ok(rmsOf(y, 2.5, 3) < 0.5 * rmsOf(y, 1, 1.5));
+});
+
+test("Halten: Loslassen lässt ausklingen, Umstimmen bleibt gehalten (K7.5)", () => {
+  const bank = new StringBank(SR);
+  holdPluck(bank, 220, 0.2 * SR);
+  render(bank, 0.5);
+  bank.handle({ type: "tune", id: 1, design: designString(233, SR, { brightness: 0.5, t60: 2 }),
+    holdDesign: designString(233, SR, { brightness: 1, t60: Infinity }) });
+  const x = render(bank, 1);
+  assert.ok(Math.abs(cents(measure(x, 0.5 * SR, 233), 233)) < 0.5);
+  assert.ok(Math.abs(rmsOf(x, 0.8, 1) / rmsOf(x, 0.3, 0.5) - 1) < 0.03);
+  bank.handle({ type: "off", id: 1, g: 0.95 });
+  const y = render(bank, 0.5);
+  assert.ok(rmsOf(y, 0.4, 0.5) < 0.01 * rmsOf(x, 0.8, 1));
+});
+
+test("Weicher Einsatz: eine neue Stimme wird über `onset` Samples eingeblendet (K7.5)", () => {
+  const start = onset => {
+    const bank = new StringBank(SR);
+    bank.handle({ type: "on", id: 1, kind: "pluck", shelf: FLAT, level: 1, onset, design: designString(220, SR),
+      excite: { contact: 0.001, position: 0.12, amplitude: 0.5 } });
+    const x = render(bank, 0.05);
+    return { early: rmsOf(x, 0, 0.002), late: rmsOf(x, 0.03, 0.05) };
+  };
+  const soft = start(0.008 * SR);
+  const hard = start(0);
+  assert.ok(soft.early < 0.3 * hard.early);
+  assert.ok(Math.abs(soft.late / hard.late - 1) < 0.01);
+});
+
+test("Hammer: jeder Anschlag gleich, dunkler als ein Rauschstoß, gleicher Effektivwert (K7.5)", () => {
+  const loop = excite => {
+    const bank = new StringBank(SR);
+    bank.handle({ type: "on", id: 1, kind: "pluck", design: designString(220, SR), shelf: FLAT, level: 1, excite });
+    const v = bank.find(1);
+    return Array.from({ length: v.N }, (_, i) => v.buf[(v.w - v.N + i) & 8191]);
+  };
+  const a = loop({ contact: 0.0015, position: 0.12, amplitude: 0.5, seed: 1 });
+  const b = loop({ contact: 0.0015, position: 0.12, amplitude: 0.5, seed: 2 });
+  assert.deepEqual(a, b);
+  const bright = x => Math.sqrt(x.reduce((e, v, i) => e + (v - x[(i + x.length - 1) % x.length]) ** 2, 0) / x.reduce((e, v) => e + v * v, 0));
+  assert.ok(bright(a) < 0.5 * bright(loop({ harmonics: 8, position: 0.12, amplitude: 0.5, seed: 1 })));
+  assert.ok(Math.abs(Math.sqrt(a.reduce((e, v) => e + v * v, 0) / a.length) - 0.5) < 1e-6);
 });
