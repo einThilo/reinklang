@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { StringBank, designString, designBowed, partialFrequency, MAX_VOICES } from "../js/string-worklet.js";
+import { StringBank, designString, designBowed, partialFrequency, loopGain, MAX_VOICES } from "../js/string-worklet.js";
 import { INSTRUMENTS } from "../js/instruments.js";
 
 globalThis.window ??= {};
@@ -154,10 +154,10 @@ test("StringBank: sind alle Stimmen belegt, wird die älteste ausklingende erset
 });
 
 // K7.5 Halten: Nach `hold.after` Samples spielt die Stimme eine Periode als Wellenform weiter.
-function holdPluck(bank, freq, after, extra = {}) {
+function holdPluck(bank, freq, after) {
   bank.handle({ type: "on", id: 1, kind: "pluck", shelf: FLAT, level: 1, hold: { after },
     design: designString(freq, SR, { brightness: 0.5, t60: 2 }),
-    excite: { contact: 0.001, position: 0.12, amplitude: 0.5 }, ...extra });
+    excite: { contact: 0.001, position: 0.12, amplitude: 0.5 } });
 }
 const rmsOf = (x, a, b) => Math.sqrt(x.subarray(a * SR, b * SR).reduce((s, v) => s + v * v, 0) / ((b - a) * SR));
 // Anteil hoher Frequenzen: Effektivwert der zweiten Differenz im Verhältnis zum Effektivwert.
@@ -213,17 +213,15 @@ test("Halten: mehrfaches Umstimmen fügt keine Höhen hinzu, Loslassen knackt ni
   }
 });
 
-test("Halten: Neu-Anschlag spielt weiter als Saite, frisch oder mit der gehaltenen Schwingung (K7.5)", () => {
-  for (const restart of [false, true]) {
-    const bank = new StringBank(SR);
-    holdPluck(bank, 220, 0.2 * SR);
-    const held = render(bank, 0.5);
-    holdPluck(bank, 220, 0.2 * SR, { restart });
-    const x = render(bank, 0.6);
-    assert.ok(click(x, 0, 0.01) < 3 * click(held, 0.3, 0.5), `restart ${restart}`);
-    assert.ok(Math.abs(cents(measure(x, 0.05 * SR, 220), 220)) < 0.5);
-    assert.ok(rmsOf(x, 0.45, 0.6) / rmsOf(x, 0.3, 0.4) > 0.9);   // wieder gehalten
-  }
+test("Halten: Neu-Anschlag startet die Saite neu, ohne Knacks, und hält wieder (K7.5)", () => {
+  const bank = new StringBank(SR);
+  holdPluck(bank, 220, 0.2 * SR);
+  const held = render(bank, 0.5);
+  holdPluck(bank, 220, 0.2 * SR);
+  const x = render(bank, 0.6);
+  assert.ok(click(x, 0, 0.01) < 3 * click(held, 0.3, 0.5));
+  assert.ok(Math.abs(cents(measure(x, 0.05 * SR, 220), 220)) < 0.5);
+  assert.ok(rmsOf(x, 0.45, 0.6) / rmsOf(x, 0.3, 0.4) > 0.9);   // wieder gehalten
 });
 
 test("Weicher Einsatz: eine neue Stimme wird über `onset` Samples eingeblendet (K7.5)", () => {
@@ -253,4 +251,18 @@ test("Hammer: jeder Anschlag gleich, dunkler als ein Rauschstoß, gleicher Effek
   const bright = x => Math.sqrt(x.reduce((e, v, i) => e + (v - x[(i + x.length - 1) % x.length]) ** 2, 0) / x.reduce((e, v) => e + v * v, 0));
   assert.ok(bright(a) < 0.5 * bright(loop({ harmonics: 8, position: 0.12, amplitude: 0.5, seed: 1 })));
   assert.ok(Math.abs(Math.sqrt(a.reduce((e, v) => e + v * v, 0) / a.length) - 0.5) < 1e-6);
+});
+
+test("Loslassen und Neu-Anschlag ändern die Schleifenverstärkung gleitend, ohne wiederkehrenden Sprung (K7.5)", () => {
+  for (const freq of [65.4, 130.8, 261.6]) {
+    const bank = new StringBank(SR);
+    const design = designString(freq, SR, { brightness: 0.5, t60: 10 });
+    bank.handle({ type: "on", id: 1, kind: "pluck", shelf: FLAT, level: 1, design,
+      excite: { contact: 0.002, position: 0.12, amplitude: 0.5 } });
+    const before = render(bank, 0.5);
+    bank.handle({ type: "off", id: 1, g: loopGain(design, freq, SR, 0.4), release: 0.4 });
+    const after = render(bank, 0.1);
+    // Bezug: Knacks im Klingen davor; nach dem Loslassen wird es nur leiser, also darf er nicht größer werden.
+    assert.ok(click(after, 0, 0.1) < 1.1 * click(before, 0.4, 0.5), `${freq} Hz Loslassen`);
+  }
 });

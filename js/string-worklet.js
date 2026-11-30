@@ -144,6 +144,8 @@ export class StringBank {
         table: new Float32Array(TABLE_SIZE), phase: 0, inc: 0, tableAmp: 0, tableDecay: 1,
         // Weicher Einsatz einer neuen Stimme: `rise` steigt um `riseStep` je Sample auf 1.
         rise: 1, riseStep: 0,
+        // Schleifenverstärkung gleitet zu `gTarget` (um `gStep` je Sample), sonst wiederholte sich ein Sprung je Periode.
+        gTarget: 0, gStep: 0,
         level: 1, fade: 1, fading: false
       });
     }
@@ -165,12 +167,12 @@ export class StringBank {
     return best;
   }
 
-  // Nachrichten: on { id, kind, design, shelf, body?, hold?, onset?, restart?, level, excite | bow }, tune { id, design },
+  // Nachrichten: on { id, kind, design, shelf, body?, hold?, onset?, level, excite | bow }, tune { id, design },
   // off { id, g, release | bowRelease, loss }, stop { id }. `design` aus designString/designBowed, `shelf` Koeffizienten
   // des Kuhschwanzfilters, `body` zehn Koeffizienten der beiden Korpusfilter (b0 b1 b2 a1 a2 je Filter) oder nichts.
   // `hold` { after }: nach `after` Samples friert der Ton als Wellenform ein. `onset`: eine neue Stimme wird über so
-  // viele Samples eingeblendet. `restart`: ein Neu-Anschlag aus dem Halten startet die Saite neu, statt die gehaltene
-  // Schwingung anzuschlagen. `release`: Ausklangzeit in Sekunden für eine eingefrorene Stimme.
+  // viele Samples eingeblendet. Ein Neu-Anschlag aus dem Halten startet die Saite neu. `release`: Ausklangzeit in
+  // Sekunden für eine eingefrorene Stimme.
   handle(msg) {
     if (msg.type === "on") {
       let v = this.find(msg.id);
@@ -190,7 +192,7 @@ export class StringBank {
         v.loopOn = true;
         v.tableAmp = 0;
       } else if (!v.loopOn) {
-        this.unfreeze(v, msg.restart, msg.design);
+        this.unfreeze(v);
       }
       v.age = ++this.counter;
       v.fade = 1;
@@ -202,6 +204,10 @@ export class StringBank {
       v.design = msg.design;
       v.holdLeft = msg.hold ? Math.max(1, msg.hold.after) : 0;
       this.applyDesign(v, msg.design);
+      if (fresh && v.kind === "pluck") {
+        v.g = v.gTarget;
+        v.gStep = 0;
+      }
       if (v.kind === "pluck") this.excite(v, msg.excite);
       else {
         v.slope = msg.bow.slope;
@@ -219,7 +225,7 @@ export class StringBank {
     } else if (msg.type === "off") {
       if (v.kind === "pluck") {
         v.holdLeft = 0;
-        v.g = msg.g;
+        this.glideGain(v, msg.g);
         if (v.tableAmp > 0 && msg.release > 0) {
           v.tableDecay = Math.min(v.tableDecay, Math.pow(10, -3 / (msg.release * this.sampleRate)));
         }
@@ -234,12 +240,18 @@ export class StringBank {
     }
   }
 
+  // Über mindestens zwei Perioden und 10 ms.
+  glideGain(v, g) {
+    v.gTarget = g;
+    v.gStep = (g - v.g) / Math.max(2 * v.N, Math.round(0.01 * this.sampleRate));
+  }
+
   applyDesign(v, d) {
     v.N = d.N;
     v.eta = d.eta;
     if (v.kind === "pluck") {
       v.s = d.s;
-      v.g = d.g;
+      this.glideGain(v, d.g);
     } else {
       v.bridge = d.bridge;
       v.neck = d.neck;
@@ -353,32 +365,13 @@ export class StringBank {
     v.loopOn = false;
   }
 
-  // Neu-Anschlag einer eingefrorenen Stimme. Weiter: Die Wellenform wird als Vergangenheit in die Schleife
-  // zurückgeschrieben, die Saite schwingt weiter und wird angeschlagen. Neu (`restart`): Die Schleife beginnt leer,
-  // die Wellenform wird in RESTART_FADE ausgeblendet.
-  unfreeze(v, restart, design) {
-    const buf = v.buf;
-    if (restart) {
-      buf.fill(0);
-      v.apX = v.apY = v.prev = 0;
-      v.tableDecay = Math.pow(10, -3 / (RESTART_FADE * this.sampleRate));
-    } else {
-      const inc = TABLE_SIZE * design.freq / this.sampleRate;
-      const count = Math.min(2 * design.N + 4, DELAY_SIZE - 1);
-      for (let k = 1; k <= count; k++) buf[(v.w - k) & DELAY_MASK] = v.tableAmp * this.tableAt(v, v.phase - k * inc);
-      v.apX = buf[(v.w - 1 - design.N) & DELAY_MASK];
-      v.apY = v.apX;
-      v.prev = v.apY;
-      v.tableAmp = 0;
-    }
+  // Neu-Anschlag einer eingefrorenen Stimme: Die Schleife beginnt leer, die Wellenform wird in RESTART_FADE
+  // ausgeblendet. (Die gehaltene Schwingung zurückzuschreiben klang gleich und entfiel.)
+  unfreeze(v) {
+    v.buf.fill(0);
+    v.apX = v.apY = v.prev = 0;
+    v.tableDecay = Math.pow(10, -3 / (RESTART_FADE * this.sampleRate));
     v.loopOn = true;
-  }
-
-  tableAt(v, phase) {
-    const t = v.table;
-    const p = ((phase % TABLE_SIZE) + TABLE_SIZE) % TABLE_SIZE;
-    const i = Math.floor(p);
-    return hermite(t[(i - 1) & TABLE_MASK], t[i & TABLE_MASK], t[(i + 1) & TABLE_MASK], t[(i + 2) & TABLE_MASK], p - i);
   }
 
   pluck(v, out) {
@@ -402,6 +395,13 @@ export class StringBank {
         v.prev = t;
         buf[v.w & DELAY_MASK] = z;
         v.w = (v.w + 1) & DELAY_MASK;
+        if (v.gStep !== 0) {
+          v.g += v.gStep;
+          if ((v.gStep > 0) === (v.g >= v.gTarget)) {
+            v.g = v.gTarget;
+            v.gStep = 0;
+          }
+        }
       }
       if (v.tableAmp > 0) {
         const tb = v.table;

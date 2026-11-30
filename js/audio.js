@@ -265,9 +265,6 @@ export class AudioEngine {
     this.waves = new Map();
     this.designs = new Map();
 
-    // K7.5 Prototyp `?neuanschlag=frisch`: Neu-Anschlag aus dem Halten startet die Saite neu (main.js setzt das).
-    this.restrikeFresh = false;
-
     // Zeitgeber zum Beenden ausgeklungener Stimmen; in Tests ersetzbar.
     this.schedule = (fn, ms) => setTimeout(fn, ms);
   }
@@ -360,7 +357,6 @@ export class AudioEngine {
         const t60 = interpolateKeyframes(freq, instrument.decayKeyframes);
         msg.hold = { after: Math.round(t60 * -instrument.holdDb / 60 * sr) };
       }
-      if (this.restrikeFresh) msg.restart = true;
       if (instrument.onsetTime) msg.onset = Math.round(instrument.onsetTime * sr);
     }
     this.post(msg);
