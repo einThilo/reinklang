@@ -107,8 +107,9 @@ export function createTapGuard() {
 }
 
 // Bedienung des Anpassens. `harmonyKeyboard` ist die Harmonieklaviatur, `panel` das Anpass-Feld rechts,
-// `list` die Intervall-Liste, `strip` der Streifen rechts daneben mit ✓, ✕ und Cent-Feld.
-export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, tuningControl }) {
+// `list` die Intervall-Liste, `strip` der Streifen rechts daneben mit ✓, ✕ und Cent-Feld, `lockedControls` die
+// Buttons „Stimmung“ und „Modul“, die beim Anpassen ausgegraut sind.
+export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, lockedControls }) {
   let editing = false;
   // Schlüssel der Stimmung, die angepasst wird (die Arbeitskopie).
   let editingKey = null;
@@ -125,10 +126,10 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, tuningC
   const textBox = panel.querySelector("#tuning-editor-text");
   const copyButton = panel.querySelector("#tuning-editor-copy");
 
-  // Die Häuser schrumpfen beim Anpassen (CSS-Klasse „editing“), der Button „Stimmung“ ist ausgegraut.
+  // Die Häuser schrumpfen beim Anpassen (CSS-Klasse „editing“), die Buttons „Stimmung“ und „Modul“ sind ausgegraut.
   function markEditing() {
     harmonyKeyboard.rootElement.parentElement.classList.toggle("editing", editing);
-    tuningControl.classList.toggle("locked", editing);
+    for (const control of lockedControls) control.classList.toggle("locked", editing);
   }
 
   // Fehlerhafte Zeile in der Textbox oder ungültiger Name: „Speichern“ ausgegraut, darunter eine Meldung.

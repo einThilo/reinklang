@@ -18,6 +18,7 @@ import { setupStartOverlay } from "./start.js";
 import { markSelected } from "./selectlist.js";
 import { setupTuningEditor, tuningListEntries, tuningLabel, ADJUST_ENTRY } from "./tuningeditor.js";
 import { setupTuningPaste, PASTE_ENTRY } from "./tuningpaste.js";
+import { setupModules } from "./modules.js";
 
 // Schalter für Prototypen (?name=wert), siehe options.js.
 const options = readOptions(location.search);
@@ -84,16 +85,21 @@ function init() {
     panel: document.getElementById("tuning-editor"),
     list: document.getElementById("interval-list"),
     strip: document.getElementById("interval-strip"),
-    tuningControl: document.getElementById("tuning")
+    lockedControls: [document.getElementById("tuning"), document.getElementById("modul")]
   });
   setupHarmony(harmonyKeyboard, updateRootHighlight, tuningEditor);
   setupInstrument(audioEngine);
   const tuningPaste = setupTuningPaste({
     panel: document.getElementById("tuning-paste"),
     side: document.getElementById("tuning-paste-side"),
-    tuningControl: document.getElementById("tuning")
+    lockedControls: [document.getElementById("tuning"), document.getElementById("modul")]
   });
   setupTuning(tuningEditor, tuningPaste);
+  setupModules({
+    app: document.getElementById("app"),
+    button: document.getElementById("modul"),
+    label: document.getElementById("modul-name")
+  });
   const sustain = setupSustain(synth, mainKeyboard);
   setupComputerKeyboard(mainKeyboard, synth, audioEngine, sustain);
   setupPitch();

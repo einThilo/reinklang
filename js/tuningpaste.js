@@ -32,9 +32,9 @@ export function setupCopyButton(button, textBox) {
 export const PASTE_ENTRY = "paste";
 export const PASTE_LABEL = "📋 Stimmungen kopieren/einfügen";
 
-// `panel` ist die Einfüge-Textbox mit Meldung, `side` der Teil rechts, `tuningControl` der Button „Stimmung“, der
-// ausgegraut ist, solange das Feld offen ist.
-export function setupTuningPaste({ panel, side, tuningControl }) {
+// `panel` ist die Einfüge-Textbox mit Meldung, `side` der Teil rechts, `lockedControls` die Buttons „Stimmung“ und
+// „Modul“, die ausgegraut sind, solange das Feld offen ist.
+export function setupTuningPaste({ panel, side, lockedControls }) {
   const textBox = panel.querySelector("#tuning-paste-text");
   const message = panel.querySelector("#tuning-paste-message");
   const ownText = side.querySelector("#tuning-paste-own");
@@ -51,7 +51,7 @@ export function setupTuningPaste({ panel, side, tuningControl }) {
   function show(open) {
     panel.hidden = !open;
     side.hidden = !open;
-    tuningControl.classList.toggle("locked", open);
+    for (const control of lockedControls) control.classList.toggle("locked", open);
   }
 
   function open() {

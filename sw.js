@@ -21,6 +21,7 @@ const FILES = [
   "js/instruments.js",
   "js/keyboard.js",
   "js/main.js",
+  "js/modules.js",
   "js/options.js",
   "js/orientation.js",
   "js/player.js",
