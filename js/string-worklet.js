@@ -1,11 +1,10 @@
-// K7.5 Prototyp: Saitenmodell (gezupft, Karplus-Strong mit Dispersion) und Streichmodell (Wellenleiter mit
+// K7.5 Prototyp: Saitenmodell (gezupft, Karplus-Strong) und Streichmodell (Wellenleiter mit
 // Bogenreibung) im AudioWorklet, alle Stimmen in einem Prozessor. `audio.js` berechnet die Schleife einer Stimme
 // (`designString`) und steuert die Stimmen über Nachrichten (`StringBank.handle`).
 //
 // Gezupft: Eine Verzögerung von einer Schwingungsdauer wird mit einem kurzen Rauschstoß gefüllt. Das Signal läuft
-// immer wieder durch die Schleife; ein sanfter Tiefpass dämpft hohe Teiltöne stärker. Allpassfilter in der Schleife
-// lassen hohe Frequenzen schneller umlaufen und spreizen die Teiltöne wie bei einer steifen Saite:
-// f_n ≈ n · f_0 · √(1 + B·n²). Ein weiteres Allpassfilter stimmt den Grundton genau (Bruchteile eines Samples).
+// immer wieder durch die Schleife; ein sanfter Tiefpass dämpft hohe Teiltöne stärker. Ein Allpassfilter stimmt den
+// Grundton genau (Bruchteile eines Samples). Die Teiltöne sind harmonisch; Spreizung wurde verworfen (K7.5).
 //
 // Gestrichen: zwei Verzögerungen (Bogen → Steg, Bogen → Sattel), an beiden Enden umgekehrt reflektiert, am Steg
 // zusätzlich gedämpft. Am Bogen haftet oder rutscht die Saite je nach Geschwindigkeitsunterschied (Reibungskennlinie
@@ -14,7 +13,6 @@
 export const MAX_VOICES = 64;
 const DELAY_SIZE = 8192;
 const DELAY_MASK = DELAY_SIZE - 1;
-const MAX_STAGES = 16;
 const FADE_SAMPLES = 256;
 
 // Phasenverzögerung in Samples bei der Kreisfrequenz w (Bogenmaß je Sample).
@@ -65,7 +63,7 @@ function splitDelay(P, rest, w) {
 
 // Gesamte Phasenverzögerung der Zupfschleife bei w.
 function loopDelay(d, w) {
-  return d.N + allpassDelay(d.eta, w) + lowpassDelay(d.s, w) + d.stages * allpassDelay(d.a, w);
+  return d.N + allpassDelay(d.eta, w) + lowpassDelay(d.s, w);
 }
 
 // Frequenz des n-ten Teiltons einer Zupfschleife: dort ist die Umlaufphase n · 2π.
@@ -80,47 +78,12 @@ export function partialFrequency(d, n, sampleRate) {
   return (lo + hi) / 2 * sampleRate / (2 * Math.PI);
 }
 
-function pluckDesign(freq, sampleRate, s, stages, a) {
-  const w = 2 * Math.PI * freq / sampleRate;
-  const rest = lowpassDelay(s, w) + stages * allpassDelay(a, w);
-  return { ...splitDelay(sampleRate / freq, rest, w), s, stages, a };
-}
-
-// Schleife einer gezupften Saite: Grundton genau `freq`; Teilton `ref` liegt (falls B > 0) beim
-// Verhältnis ref · √(1 + B·ref²) / √(1 + B) zum Grundton. `t60`: Abklingzeit des Grundtons auf −60 dB.
+// Schleife einer gezupften Saite: Grundton genau `freq`. `t60`: Abklingzeit des Grundtons auf −60 dB.
 // `brightness` 0 … 1 (1 = hell): Tiefpass s = 0,5 · (1 − brightness).
-export function designString(freq, sampleRate, { brightness = 0.5, t60 = 3, inharmonicity = 0 } = {}) {
+export function designString(freq, sampleRate, { brightness = 0.5, t60 = 3 } = {}) {
   const s = 0.5 * (1 - brightness);
   const w = 2 * Math.PI * freq / sampleRate;
-  const P = sampleRate / freq;
-  let design = pluckDesign(freq, sampleRate, s, 0, 0);
-
-  const ref = Math.min(8, Math.floor(0.4 * sampleRate / freq));
-  // Kurze Schleifen (hohe Töne) haben Platz für weniger Allpässe; sie werden dann weniger gespreizt.
-  let stages = MAX_STAGES;
-  while (stages > 0 && lowpassDelay(s, w) + stages * allpassDelay(-0.05, w) > P - 3) stages--;
-  if (inharmonicity > 0 && ref >= 2 && stages > 0) {
-    const target = ref * Math.sqrt(1 + inharmonicity * ref * ref) / Math.sqrt(1 + inharmonicity);
-    const ratio = a => {
-      const d = pluckDesign(freq, sampleRate, s, stages, a);
-      return partialFrequency(d, ref, sampleRate) / partialFrequency(d, 1, sampleRate);
-    };
-    // Grenze: die Allpässe dürfen die Schleife nicht ganz aufbrauchen.
-    let lo = -0.98;
-    while (lo < -0.05 && lowpassDelay(s, w) + stages * allpassDelay(lo, w) > P - 3) lo += 0.01;
-    let hi = 0;
-    if (ratio(lo) <= target) {
-      hi = lo;
-    } else {
-      for (let i = 0; i < 40; i++) {
-        const mid = (lo + hi) / 2;
-        if (ratio(mid) > target) lo = mid;
-        else hi = mid;
-      }
-    }
-    design = pluckDesign(freq, sampleRate, s, stages, hi);
-  }
-
+  const design = { ...splitDelay(sampleRate / freq, lowpassDelay(s, w), w), s };
   const loss = Math.pow(10, -3 / (freq * t60));
   design.g = Math.min(0.99999, loss / lowpassMagnitude(s, w));
   return design;
@@ -154,7 +117,6 @@ export class StringBank {
         id: 0, active: false, kind: "pluck", age: 0,
         buf: new Float32Array(DELAY_SIZE), buf2: new Float32Array(DELAY_SIZE), w: 0,
         N: 1, eta: 0, apX: 0, apY: 0, s: 0, g: 0, prev: 0,
-        stages: 0, a: 0, stX: new Float64Array(MAX_STAGES), stY: new Float64Array(MAX_STAGES),
         bridge: 1, neck: 1, pole: 0, loss: 1, lp: 0, bow: 0, bowTarget: 0, bowStep: 0, slope: 3,
         b0: 1, b1: 0, b2: 0, a1: 0, a2: 0, x1: 0, x2: 0, y1: 0, y2: 0, dc: 0, dcPrev: 0,
         level: 1, fade: 1, fading: false
@@ -192,8 +154,6 @@ export class StringBank {
         v.buf.fill(0);
         v.buf2.fill(0);
         v.apX = v.apY = v.prev = v.lp = v.bow = 0;
-        v.stX.fill(0);
-        v.stY.fill(0);
         v.x1 = v.x2 = v.y1 = v.y2 = v.dc = v.dcPrev = 0;
       }
       v.age = ++this.counter;
@@ -232,8 +192,6 @@ export class StringBank {
     if (v.kind === "pluck") {
       v.s = d.s;
       v.g = d.g;
-      v.stages = d.stages;
-      v.a = d.a;
     } else {
       v.bridge = d.bridge;
       v.neck = d.neck;
@@ -301,14 +259,8 @@ export class StringBank {
       const t = v.eta * x + v.apX - v.eta * v.apY;
       v.apX = x;
       v.apY = t;
-      let z = v.g * ((1 - v.s) * t + v.s * v.prev);
+      const z = v.g * ((1 - v.s) * t + v.s * v.prev);
       v.prev = t;
-      for (let k = 0; k < v.stages; k++) {
-        const y = v.a * z + v.stX[k] - v.a * v.stY[k];
-        v.stX[k] = z;
-        v.stY[k] = y;
-        z = y;
-      }
       buf[v.w & DELAY_MASK] = z;
       v.w = (v.w + 1) & DELAY_MASK;
       this.emit(v, z, out, i);

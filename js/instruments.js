@@ -193,8 +193,8 @@ export const INSTRUMENTS = {
   },
 
   // Saitenmodell (Worklet): `brightness` 0 … 1, `decayKeyframes` Abklingzeit des Grundtons auf −60 dB je Frequenz,
-  // `excite` der Rauschstoß (softness 0 … 0,99 weicher, position Zupfort als Anteil der Saite), `inharmonicity` B
-  // der Spreizung f_n ≈ n·f·√(1 + B·n²), fest je Instrument. `releaseTime` ist die Abklingzeit nach dem Loslassen.
+  // `excite` der Rauschstoß (softness 0 … 0,99 weicher, position Zupfort als Anteil der Saite). `releaseTime` ist die
+  // Abklingzeit nach dem Loslassen.
   vergleichSaite: {
     name: "Vergleich: Saitenmodell",
     synthesis: "string",
@@ -222,27 +222,6 @@ export const INSTRUMENTS = {
     excite: { softness: 0.1, position: 0.1, amplitude: 1 },
     releaseTime: 0.25
   },
-  saiteGespreizt: {
-    name: "Saite gespreizt B 0,002",
-    synthesis: "string",
-    level: 1.1,
-    brightness: 0.6,
-    decayKeyframes: { 100: 7, 1000: 4, 3000: 2 },
-    excite: { softness: 0.25, position: 0.13, amplitude: 1 },
-    inharmonicity: 0.002,
-    releaseTime: 0.8
-  },
-  saiteStarkGespreizt: {
-    name: "Saite stark gespreizt B 0,01",
-    synthesis: "string",
-    level: 1.1,
-    brightness: 0.6,
-    decayKeyframes: { 100: 7, 1000: 4, 3000: 2 },
-    excite: { softness: 0.25, position: 0.13, amplitude: 1 },
-    inharmonicity: 0.01,
-    releaseTime: 0.8
-  },
-
   // Streichmodell (Worklet): `bowed.position` Bogen als Anteil der Saite vom Steg, `slope` Reibung (kleiner = mehr
   // Druck), `velocity` Bogengeschwindigkeit, `pole` Dämpfung am Steg (größer = dunkler), `loss` Verlust je
   // Reflexion, `releaseLoss` nach dem Loslassen, `correction` Stimmkorrektur in Samples (in node gemessen).

@@ -272,7 +272,7 @@ export class AudioEngine {
   }
 
   // Schleife einer Saiten- oder Streichstimme für die Frequenz.
-  // Gemerkt je Instrument und genauer Frequenz: Mit Spreizung dauert die Rechnung einige Millisekunden.
+  // Gemerkt je Instrument und genauer Frequenz, damit beim Spielen nichts neu gerechnet wird.
   stringDesign(instrument, freq) {
     const key = `${instrument.name}:${freq}`;
     let design = this.designs.get(key);
@@ -280,8 +280,7 @@ export class AudioEngine {
     const sr = this.ctx.sampleRate;
     design = instrument.synthesis === "bowed" ? designBowed(freq, sr, instrument.bowed) : designString(freq, sr, {
       brightness: instrument.brightness,
-      t60: interpolateKeyframes(freq, instrument.decayKeyframes),
-      inharmonicity: instrument.inharmonicity ?? 0
+      t60: interpolateKeyframes(freq, instrument.decayKeyframes)
     });
     this.designs.set(key, design);
     return design;

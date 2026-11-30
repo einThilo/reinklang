@@ -37,26 +37,13 @@ function pluck(bank, id, freq, options = {}) {
     excite: { softness: 0.3, position: 0.2, amplitude: 1, seed: id } });
 }
 
-test("designString: Grundton genau, auch hoch und gespreizt (K7.5)", () => {
+test("designString: Grundton genau, auch hoch; Teiltöne harmonisch (K7.5)", () => {
   for (const freq of [41.2, 110, 440, 1318.5, 3520]) {
-    for (const inharmonicity of [0, 0.002, 0.01]) {
-      const d = designString(freq, SR, { brightness: 0.5, inharmonicity });
-      assert.ok(Math.abs(cents(partialFrequency(d, 1, SR), freq)) < 0.01, `${freq} Hz, B ${inharmonicity}`);
-    }
+    const d = designString(freq, SR, { brightness: 0.5 });
+    assert.ok(Math.abs(cents(partialFrequency(d, 1, SR), freq)) < 0.01, `${freq} Hz`);
   }
-});
-
-test("designString: Teilton 8 liegt bei 8·√(1 + 64B)/√(1 + B) (K7.5)", () => {
-  for (const freq of [65.4, 261.6, 523.3]) {
-    for (const B of [0.002, 0.01]) {
-      const d = designString(freq, SR, { brightness: 0.6, inharmonicity: B });
-      const ratio = partialFrequency(d, 8, SR) / partialFrequency(d, 1, SR);
-      const target = 8 * Math.sqrt(1 + 64 * B) / Math.sqrt(1 + B);
-      assert.ok(Math.abs(cents(ratio, target)) < 1, `${freq} Hz, B ${B}: ${ratio}`);
-    }
-  }
-  const harmonic = designString(261.6, SR, { brightness: 0.6 });
-  assert.ok(Math.abs(cents(partialFrequency(harmonic, 8, SR) / partialFrequency(harmonic, 1, SR), 8)) < 1);
+  const d = designString(261.6, SR, { brightness: 0.6 });
+  assert.ok(Math.abs(cents(partialFrequency(d, 8, SR) / partialFrequency(d, 1, SR), 8)) < 1);
 });
 
 test("Gezupfte Stimme klingt auf der gerechneten Tonhöhe", () => {
@@ -88,7 +75,7 @@ test("Saiten- und Streichinstrumente: Pegel je Ton wie bei den übrigen, Spitze 
       const bank = new StringBank(SR);
       if (inst.synthesis === "string") {
         bank.handle({ type: "on", id: 1, kind: "pluck", shelf: FLAT, level: inst.level, excite: { ...inst.excite, seed: 3 },
-          design: designString(freq, SR, { brightness: inst.brightness, t60: 3, inharmonicity: inst.inharmonicity ?? 0 }) });
+          design: designString(freq, SR, { brightness: inst.brightness, t60: 3 }) });
       } else {
         bank.handle({ type: "on", id: 1, kind: "bow", shelf: FLAT, level: inst.level, design: designBowed(freq, SR, inst.bowed),
           bow: { slope: inst.bowed.slope, velocity: inst.bowed.velocity, attack: inst.attackTime } });
