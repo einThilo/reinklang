@@ -238,55 +238,12 @@ export const INSTRUMENTS = {
   // Reflexion, `releaseLoss` nach dem Loslassen, `correction` Stimmkorrektur in Samples (in node gemessen).
   // `body` Korpus in festen Hz: Tiefpass `lowpass` und eine Resonanz (`resonance`, `gainDb`, Güte `q`).
   streichCello: {
-    name: "Cello-artig ohne Korpus (Streichmodell)",
-    synthesis: "bowed",
-    level: 0.8,
-    attackTime: 0.12,
-    releaseTime: 0.5,
-    bowed: { position: 0.13, slope: 3, velocity: 0.25, pole: 0.6, loss: 0.95, releaseLoss: 0.85, correction: 0.2 }
-  },
-  streichCelloKorpus: {
-    name: "Cello-artig mit Korpus (Streichmodell)",
+    name: "Cello-artig (Streichmodell)",
     synthesis: "bowed",
     level: 0.8,
     attackTime: 0.12,
     releaseTime: 0.5,
     bowed: { position: 0.13, slope: 3, velocity: 0.25, pole: 0.6, loss: 0.95, releaseLoss: 0.85, correction: 0.2 },
     body: { lowpass: 2500, resonance: 220, gainDb: 6, q: 1.5 }
-  },
-  streichCelloDruck: {
-    name: "Cello-artig mit Korpus, mehr Druck (Streichmodell)",
-    synthesis: "bowed",
-    level: 0.7,
-    attackTime: 0.12,
-    releaseTime: 0.5,
-    bowed: { position: 0.13, slope: 2, velocity: 0.25, pole: 0.6, loss: 0.95, releaseLoss: 0.85, correction: 0.18 },
-    body: { lowpass: 2500, resonance: 220, gainDb: 6, q: 1.5 }
-  },
-  streichGeige: {
-    name: "Geige-artig ohne Korpus (Streichmodell)",
-    synthesis: "bowed",
-    level: 0.8,
-    attackTime: 0.06,
-    releaseTime: 0.4,
-    bowed: { position: 0.08, slope: 3, velocity: 0.2, pole: 0.4, loss: 0.95, releaseLoss: 0.85, correction: 0.1 }
-  },
-  streichGeigeKorpus: {
-    name: "Geige-artig mit Korpus (Streichmodell)",
-    synthesis: "bowed",
-    level: 0.8,
-    attackTime: 0.06,
-    releaseTime: 0.4,
-    bowed: { position: 0.08, slope: 3, velocity: 0.2, pole: 0.4, loss: 0.95, releaseLoss: 0.85, correction: 0.1 },
-    body: { lowpass: 4500, resonance: 500, gainDb: 6, q: 1.5 }
-  },
-  streichGeigeDruck: {
-    name: "Geige-artig mit Korpus, mehr Druck (Streichmodell)",
-    synthesis: "bowed",
-    level: 0.7,
-    attackTime: 0.06,
-    releaseTime: 0.4,
-    bowed: { position: 0.08, slope: 2, velocity: 0.2, pole: 0.4, loss: 0.95, releaseLoss: 0.85, correction: 0.15 },
-    body: { lowpass: 4500, resonance: 500, gainDb: 6, q: 1.5 }
   }
 };

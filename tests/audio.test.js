@@ -445,10 +445,7 @@ test("Streichmodell: Anschlag mit Bogen, Loslassen hebt den Bogen ab (K7.5)", ()
   engine.noteOff(48);
   const off = engine.stringQueue.at(-1);
   assert.equal(off.loss, INSTRUMENTS.streichCello.bowed.releaseLoss);
-  assert.equal(on.body, undefined);
-  engine.setInstrument("streichCelloKorpus");
-  engine.noteOn(50, 146.8);
-  assert.equal(engine.stringQueue.at(-1).body.length, 10);
+  assert.equal(on.body.length, 10);
 });
 
 test("FM: Startzeit erst nach dem Anlegen der Knoten, Modulationsstärke bei kurzem Anschlag sofort auf dem Gipfel (K7.5)", () => {

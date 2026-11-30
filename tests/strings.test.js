@@ -130,7 +130,7 @@ test("Streichmodell: der Korpus dämpft die Höhen (K7.5)", () => {
     for (let i = 1; i < x.length; i++) { e += x[i] * x[i]; d += (x[i] - x[i - 1]) ** 2; }
     return Math.sqrt(d / e);
   };
-  assert.ok(brightness(bodyCoefficients(INSTRUMENTS.streichCelloKorpus.body, SR)) < 0.8 * brightness(undefined));
+  assert.ok(brightness(bodyCoefficients(INSTRUMENTS.streichCello.body, SR)) < 0.8 * brightness(undefined));
 });
 
 test("StringBank: erneuter Anschlag derselben Nummer nimmt dieselbe Stimme; stop blendet aus und gibt sie frei", () => {
