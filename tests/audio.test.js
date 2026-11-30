@@ -47,7 +47,7 @@ class FakeAudioContext {
 globalThis.window = { AudioContext: FakeAudioContext };
 
 const { AudioEngine, harmonicAmplitudes, preferPlayback, wavePeak, applyBass, bassShelf, lowShelfCoefficients,
-  biquadMagnitude } = await import("../js/audio.js");
+  biquadMagnitude, bodyCoefficients } = await import("../js/audio.js");
 const { INSTRUMENTS } = await import("../js/instruments.js");
 
 test("preferPlayback: setzt die Audio-Sitzung auf playback, wo es sie gibt (Z13)", () => {
@@ -338,6 +338,16 @@ test("harmonicAmplitudes: Sägezahn hat alle Teiltöne mit 1/k, Rechteck nur ung
   assert.ok(Math.abs(b[3] - 1 / 3) < 1e-6);
 });
 
+test("bodyCoefficients: Resonanz um gainDb angehoben, weit über dem Tiefpass gedämpft (K7.5)", () => {
+  const body = { lowpass: 2500, resonance: 220, gainDb: 6, q: 1.5 };
+  const c = bodyCoefficients(body, 48000);
+  const at = (o, f) => biquadMagnitude({ b0: c[o], b1: c[o + 1], b2: c[o + 2], a1: c[o + 3], a2: c[o + 4] }, f, 48000);
+  assert.ok(Math.abs(20 * Math.log10(at(5, 220)) - 6) < 0.01);
+  assert.ok(Math.abs(at(5, 8000) - 1) < 0.01);
+  assert.ok(Math.abs(at(0, 50) - 1) < 0.01);
+  assert.ok(at(0, 10000) < 0.1);
+});
+
 test("lowShelfCoefficients: tief um gainDb abgesenkt, hoch unverändert", () => {
   const c = lowShelfCoefficients(250, -12, 48000);
   assert.ok(Math.abs(20 * Math.log10(biquadMagnitude(c, 10, 48000)) + 12) < 0.1);
@@ -435,6 +445,10 @@ test("Streichmodell: Anschlag mit Bogen, Loslassen hebt den Bogen ab (K7.5)", ()
   engine.noteOff(48);
   const off = engine.stringQueue.at(-1);
   assert.equal(off.loss, INSTRUMENTS.streichCello.bowed.releaseLoss);
+  assert.equal(on.body, undefined);
+  engine.setInstrument("streichCelloKorpus");
+  engine.noteOn(50, 146.8);
+  assert.equal(engine.stringQueue.at(-1).body.length, 10);
 });
 
 test("FM: Startzeit erst nach dem Anlegen der Knoten, Modulationsstärke bei kurzem Anschlag sofort auf dem Gipfel (K7.5)", () => {

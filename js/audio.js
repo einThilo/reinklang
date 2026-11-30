@@ -89,6 +89,34 @@ export function lowShelfCoefficients(freq, gainDb, sampleRate) {
   };
 }
 
+// Tiefpass und Glocke (peaking) nach demselben Kochbuch, für den Korpus des Streichmodells.
+export function lowpassCoefficients(freq, q, sampleRate) {
+  const w0 = 2 * Math.PI * freq / sampleRate;
+  const cos = Math.cos(w0);
+  const alpha = Math.sin(w0) / (2 * q);
+  const a0 = 1 + alpha;
+  return { b0: (1 - cos) / 2 / a0, b1: (1 - cos) / a0, b2: (1 - cos) / 2 / a0, a1: -2 * cos / a0, a2: (1 - alpha) / a0 };
+}
+
+export function peakingCoefficients(freq, q, gainDb, sampleRate) {
+  const A = Math.pow(10, gainDb / 40);
+  const w0 = 2 * Math.PI * freq / sampleRate;
+  const cos = Math.cos(w0);
+  const alpha = Math.sin(w0) / (2 * q);
+  const a0 = 1 + alpha / A;
+  return { b0: (1 + alpha * A) / a0, b1: -2 * cos / a0, b2: (1 - alpha * A) / a0, a1: -2 * cos / a0, a2: (1 - alpha / A) / a0 };
+}
+
+// K7.5 Korpus des Streichmodells: ein Tiefpass und eine Resonanz in festen Hz, als zehn Zahlen fürs Worklet.
+// `body`: { lowpass, resonance, gainDb, q }.
+export function bodyCoefficients(body, sampleRate) {
+  const order = c => [c.b0, c.b1, c.b2, c.a1, c.a2];
+  return [
+    ...order(lowpassCoefficients(body.lowpass, Math.SQRT1_2, sampleRate)),
+    ...order(peakingCoefficients(body.resonance, body.q, body.gainDb, sampleRate))
+  ];
+}
+
 export function biquadMagnitude(c, freq, sampleRate) {
   const w = 2 * Math.PI * freq / sampleRate;
   const re = (z1, z2) => [Math.cos(w) * z1 + Math.cos(2 * w) * z2, -(Math.sin(w) * z1 + Math.sin(2 * w) * z2)];
@@ -301,6 +329,7 @@ export class AudioEngine {
     };
     if (instrument.synthesis === "bowed") {
       msg.bow = { slope: instrument.bowed.slope, velocity: instrument.bowed.velocity, attack: instrument.attackTime };
+      if (instrument.body) msg.body = bodyCoefficients(instrument.body, sr);
     } else {
       msg.excite = { ...instrument.excite, seed: voice.id * 7919 };
     }

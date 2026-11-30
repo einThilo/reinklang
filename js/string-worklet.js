@@ -123,6 +123,8 @@ export class StringBank {
         N: 1, eta: 0, apX: 0, apY: 0, s: 0, g: 0, prev: 0,
         bridge: 1, neck: 1, pole: 0, loss: 1, lp: 0, bow: 0, bowTarget: 0, bowStep: 0, slope: 3,
         b0: 1, b1: 0, b2: 0, a1: 0, a2: 0, x1: 0, x2: 0, y1: 0, y2: 0, dc: 0, dcPrev: 0,
+        // Korpus (nur Streichmodell): zwei Biquads hintereinander, je b0 b1 b2 a1 a2 und x1 x2 y1 y2.
+        hasBody: false, body: new Float64Array(10), bodyState: new Float64Array(8),
         level: 1, fade: 1, fading: false
       });
     }
@@ -144,8 +146,9 @@ export class StringBank {
     return best;
   }
 
-  // Nachrichten: on { id, kind, design, shelf, level, excite | bow }, tune { id, design }, off { id, g | bowRelease },
-  // stop { id }. `design` aus designString/designBowed, `shelf` Koeffizienten des Kuhschwanzfilters.
+  // Nachrichten: on { id, kind, design, shelf, body?, level, excite | bow }, tune { id, design }, off { id, g | bowRelease },
+  // stop { id }. `design` aus designString/designBowed, `shelf` Koeffizienten des Kuhschwanzfilters, `body` zehn
+  // Koeffizienten der beiden Korpusfilter (b0 b1 b2 a1 a2 je Filter) oder nichts.
   handle(msg) {
     if (msg.type === "on") {
       let v = this.find(msg.id);
@@ -159,12 +162,15 @@ export class StringBank {
         v.buf2.fill(0);
         v.apX = v.apY = v.prev = v.lp = v.bow = 0;
         v.x1 = v.x2 = v.y1 = v.y2 = v.dc = v.dcPrev = 0;
+        v.bodyState.fill(0);
       }
       v.age = ++this.counter;
       v.fade = 1;
       v.fading = false;
       v.level = msg.level;
       Object.assign(v, msg.shelf);
+      v.hasBody = Boolean(msg.body);
+      if (msg.body) v.body.set(msg.body);
       this.applyDesign(v, msg.design);
       if (v.kind === "pluck") this.excite(v, msg.excite);
       else {
@@ -247,16 +253,30 @@ export class StringBank {
     }
   }
 
-  // Ausgang einer Stimme: Gleichanteil weg, Kuhschwanzfilter, Pegel, Ausblenden nach `stop`.
+  // Ausgang einer Stimme: Gleichanteil weg, Kuhschwanzfilter, Korpus, Pegel, Ausblenden nach `stop`.
   emit(v, x, out, i) {
     const dc = x - v.dcPrev + 0.995 * v.dc;
     v.dcPrev = x;
     v.dc = dc;
-    const y = v.b0 * dc + v.b1 * v.x1 + v.b2 * v.x2 - v.a1 * v.y1 - v.a2 * v.y2;
+    let y = v.b0 * dc + v.b1 * v.x1 + v.b2 * v.x2 - v.a1 * v.y1 - v.a2 * v.y2;
     v.x2 = v.x1;
     v.x1 = dc;
     v.y2 = v.y1;
     v.y1 = y;
+    if (v.hasBody) {
+      const c = v.body;
+      const st = v.bodyState;
+      for (let k = 0; k < 2; k++) {
+        const o = 5 * k;
+        const s = 4 * k;
+        const z = c[o] * y + c[o + 1] * st[s] + c[o + 2] * st[s + 1] - c[o + 3] * st[s + 2] - c[o + 4] * st[s + 3];
+        st[s + 1] = st[s];
+        st[s] = y;
+        st[s + 3] = st[s + 2];
+        st[s + 2] = z;
+        y = z;
+      }
+    }
     if (v.fading) {
       v.fade -= 1 / FADE_SAMPLES;
       if (v.fade <= 0) {
@@ -303,8 +323,11 @@ export class StringBank {
       const bridgeRefl = -v.loss * v.lp;
       const nutRefl = -neck[(v.w - v.neck) & DELAY_MASK];
       const dv = v.bow - (bridgeRefl + nutRefl);
-      // Reibung: haftet bei kleinem Unterschied (Faktor 1), rutscht bei großem.
-      let f = Math.pow(Math.abs(dv * v.slope) + 0.75, -4);
+      // Reibung: haftet bei kleinem Unterschied (Faktor 1), rutscht bei großem: (|dv · slope| + 0,75)⁻⁴,
+      // ohne Math.pow gerechnet, weil das je Sample und Stimme teuer ist.
+      const u = Math.abs(dv * v.slope) + 0.75;
+      const u2 = u * u;
+      let f = 1 / (u2 * u2);
       if (f > 1) f = 1;
       const force = dv * f;
       neck[v.w & DELAY_MASK] = bridgeRefl + force;
