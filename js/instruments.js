@@ -1,29 +1,10 @@
+// Instrumente, nach Verfahren geordnet (K7.5: je Verfahren eine Auswahl zum Vorführen). Der Name sagt, wie der Ton
+// entsteht: WT Wavetable, subtr. subtraktiv, FM Frequenzmodulation, Karplus Saitenmodell (Karplus-Strong),
+// Waveguide Streichmodell (Wellenleiter mit Bogenreibung).
 export const INSTRUMENTS = {
-  pad: {
-    name: "Ambient-Pad",
-    attackTime: 0.15,
-    decayTime: 0.3,
-    sustainGain: 1,
-    releaseTime: 1,
-    partialSeries: [
-      {
-        type: "sine",
-        fromPartial: 1,
-        untilPartial: 6,
-        gainKeyframes: { 50: 0.4, 150: 0.5, 500: 0.6, 2000: 0.4 },
-        falloffKeyframes: { 50: 0.2, 500: 0.4, 2000: 0.6 }
-      },
-      {
-        type: "triangle",
-        fromPartial: 1,
-        untilPartial: 4,
-        gainKeyframes: { 50: 0.6, 150: 0.3, 400: 0.1, 800: 0.0 },
-        falloffKeyframes: { 50: 0.4, 400: 0.6, 800: 0.8 }
-      }
-    ]
-  },
+  // Wavetable: eine berechnete Welle je Ton aus Teiltonreihen (`partialSeries`) und eine Lautstärkehüllkurve.
   piano: {
-    name: "E-Piano",
+    name: "E-Piano (WT)",
     attackTime: 0.02,
     decayTime: 1.1,
     sustainGain: 0.1,
@@ -45,53 +26,33 @@ export const INSTRUMENTS = {
       }
     ]
   },
-
-  // K7.5 Prototypen. Vergleichsinstrument: in allen Verfahren derselbe Charakter, harmonisch, klavierartig abklingend
-  // (hohe Teiltöne schneller, außer in Wavetable). Die Hüllkurve ist dieselbe.
-  vergleichWave: {
-    name: "Vergleich: Wavetable",
-    attackTime: 0.005,
-    decayTime: 3,
-    sustainGain: 0.02,
-    releaseTime: 0.6,
+  pad: {
+    name: "Pad (WT)",
+    attackTime: 0.15,
+    decayTime: 0.3,
+    sustainGain: 1,
+    releaseTime: 1,
     partialSeries: [
       {
         type: "sine",
         fromPartial: 1,
-        untilPartial: 12,
-        gainKeyframes: { 50: 0.6, 1000: 0.5 },
-        falloffKeyframes: { 50: 0.25, 1000: 0.4 }
+        untilPartial: 6,
+        gainKeyframes: { 50: 0.4, 150: 0.5, 500: 0.6, 2000: 0.4 },
+        falloffKeyframes: { 50: 0.2, 500: 0.4, 2000: 0.6 }
+      },
+      {
+        type: "triangle",
+        fromPartial: 1,
+        untilPartial: 4,
+        gainKeyframes: { 50: 0.6, 150: 0.3, 400: 0.1, 800: 0.0 },
+        falloffKeyframes: { 50: 0.4, 400: 0.6, 800: 0.8 }
       }
     ]
   },
 
-  // Subtraktiv: Sägezahn oder Rechteck durch einen Tiefpass. Filterwerte als Vielfache der Grundfrequenz.
-  vergleichSub: {
-    name: "Vergleich: subtraktiv",
-    synthesis: "subtractive",
-    attackTime: 0.005,
-    decayTime: 3,
-    sustainGain: 0.02,
-    releaseTime: 0.6,
-    partialSeries: [
-      { type: "sawtooth", fromPartial: 1, untilPartial: 1, gainKeyframes: { 50: 0.5 }, falloffKeyframes: { 50: 0 } }
-    ],
-    filter: { q: 0.7, minHz: 150, start: 12, peak: 12, sustain: 1.5, attack: 0.005, decay: 2.5 }
-  },
-  subPadWeich: {
-    name: "Synth-Fläche weich (subtraktiv)",
-    synthesis: "subtractive",
-    attackTime: 0.6,
-    decayTime: 2,
-    sustainGain: 0.8,
-    releaseTime: 1.5,
-    partialSeries: [
-      { type: "sawtooth", fromPartial: 1, untilPartial: 1, gainKeyframes: { 50: 0.45 }, falloffKeyframes: { 50: 0 } }
-    ],
-    filter: { q: 1, minHz: 200, start: 1, peak: 6, sustain: 3, attack: 1.5, decay: 4 }
-  },
-  subPadResonant: {
-    name: "Synth-Fläche resonant (subtraktiv)",
+  // Subtraktiv: Sägezahn oder Rechteck durch einen Tiefpass mit eigenem Verlauf (`filter`, Vielfache der Grundfrequenz).
+  synth: {
+    name: "Synth (WT, subtr.)",
     synthesis: "subtractive",
     attackTime: 0.3,
     decayTime: 2,
@@ -106,23 +67,8 @@ export const INSTRUMENTS = {
 
   // FM: Paare aus Träger und Modulator, Frequenzen als Vielfache der Grundfrequenz. `index` ist der Verlauf der
   // Modulationsstärke, `indexKeyframes` schwächt sie für hohe Töne (sonst rauh und über der halben Abtastrate).
-  vergleichFm: {
-    name: "Vergleich: FM",
-    synthesis: "fm",
-    attackTime: 0.005,
-    decayTime: 3,
-    sustainGain: 0.02,
-    releaseTime: 0.6,
-    pairs: [
-      {
-        carrier: 1, modulator: 1, level: 0.7,
-        index: { peak: 2.5, sustain: 0.3, attack: 0.005, decay: 2.5 },
-        indexKeyframes: { 200: 1, 1000: 0.6, 3000: 0.25 }
-      }
-    ]
-  },
-  fmEpiano: {
-    name: "E-Piano (FM)",
+  pianoFm: {
+    name: "Piano (FM)",
     synthesis: "fm",
     attackTime: 0.003,
     decayTime: 2.5,
@@ -141,28 +87,8 @@ export const INSTRUMENTS = {
       }
     ]
   },
-  fmEpianoHell: {
-    name: "E-Piano hell (FM)",
-    synthesis: "fm",
-    attackTime: 0.003,
-    decayTime: 2.5,
-    sustainGain: 0.1,
-    releaseTime: 0.5,
-    pairs: [
-      {
-        carrier: 1, modulator: 1, level: 0.55,
-        index: { peak: 2.5, sustain: 0.6, attack: 0.003, decay: 1.2 },
-        indexKeyframes: { 200: 1, 1000: 0.7, 3000: 0.3 }
-      },
-      {
-        carrier: 1, modulator: 7, level: 0.3,
-        index: { peak: 2, sustain: 0, attack: 0.002, decay: 0.4 },
-        indexKeyframes: { 200: 1, 800: 0.5, 2500: 0 }
-      }
-    ]
-  },
-  fmGlocke: {
-    name: "Glocke 1:3,5 (FM)",
+  glocke: {
+    name: "Glocke (FM)",
     synthesis: "fm",
     attackTime: 0.002,
     decayTime: 5,
@@ -176,108 +102,15 @@ export const INSTRUMENTS = {
       }
     ]
   },
-  fmMetall: {
-    name: "Metall 1:1,41 (FM)",
-    synthesis: "fm",
-    attackTime: 0.002,
-    decayTime: 3,
-    sustainGain: 0.05,
-    releaseTime: 1.2,
-    pairs: [
-      {
-        carrier: 1, modulator: 1.41, level: 0.7,
-        index: { peak: 2, sustain: 0.6, attack: 0.002, decay: 2 },
-        indexKeyframes: { 200: 1, 1000: 0.6, 3000: 0.25 }
-      }
-    ]
-  },
 
   // Saitenmodell (Worklet): `brightness` 0 … 1, `decayKeyframes` Abklingzeit des Grundtons auf −60 dB je Frequenz,
-  // `excite` der Rauschstoß (`harmonics` Grenze des Tiefpasses als Vielfaches der Grundfrequenz, kleiner = weicher;
-  // `position` Zupfort als Anteil der Saite; `amplitude` Effektivwert). `releaseTime` ist die Abklingzeit nach dem
-  // Loslassen.
-  vergleichSaite: {
-    name: "Vergleich: Saitenmodell",
-    synthesis: "string",
-    level: 1,
-    brightness: 0.6,
-    decayKeyframes: { 100: 10, 1000: 7, 3000: 4 },
-    excite: { harmonics: 5, position: 0.15, amplitude: 0.5 },
-    releaseTime: 0.6
-  },
-  saiteHarfe: {
-    name: "Harfe (Saitenmodell)",
-    synthesis: "string",
-    level: 1,
-    brightness: 0.45,
-    decayKeyframes: { 100: 12, 1000: 6, 3000: 3 },
-    excite: { harmonics: 4, position: 0.3, amplitude: 0.5 },
-    releaseTime: 1.5
-  },
-  saiteHarfeWeich: {
-    name: "Harfe weich (Saitenmodell)",
-    synthesis: "string",
-    level: 1,
-    brightness: 0.3,
-    decayKeyframes: { 100: 12, 1000: 6, 3000: 3 },
-    excite: { harmonics: 2.5, position: 0.4, amplitude: 0.5 },
-    releaseTime: 1.5
-  },
-  saiteGitarre: {
-    name: "Gitarre (Saitenmodell)",
-    synthesis: "string",
-    level: 1,
-    brightness: 0.75,
-    decayKeyframes: { 100: 8, 1000: 5, 3000: 3 },
-    excite: { harmonics: 8, position: 0.1, amplitude: 0.5 },
-    releaseTime: 0.25
-  },
-
-  saiteHarfeHalten: {
-    name: "Harfe gehalten (Saitenmodell)",
-    synthesis: "string",
-    level: 1,
-    brightness: 0.45,
-    decayKeyframes: { 100: 12, 1000: 6, 3000: 3 },
-    excite: { harmonics: 4, position: 0.3, amplitude: 0.5 },
-    holdDb: -12,
-    releaseTime: 1.5
-  },
-
-  // Klavier im Saitenmodell. `excite.contactKeyframes`: Hammer statt Rauschstoß, Kontaktzeit in Sekunden je Frequenz
-  // (tief länger, weicher). `holdDb`: Der Grundton klingt bis zu diesem Pegel unter dem Anschlag ab, dann friert der
-  // Ton als Wellenform ein, bis man loslässt. `onsetTime`: Eine neue Stimme wird so lange eingeblendet (weicher Einsatz).
-  klavierWeich: {
-    name: "Klavier weich (Saitenmodell)",
-    synthesis: "string",
-    level: 1,
-    brightness: 0.5,
-    decayKeyframes: { 100: 12, 1000: 7, 3000: 4 },
-    excite: { harmonics: 3, position: 0.12, amplitude: 0.5 },
-    releaseTime: 0.4
-  },
-  klavierWeichHalten: {
-    name: "Klavier weich gehalten (Saitenmodell)",
-    synthesis: "string",
-    level: 1,
-    brightness: 0.5,
-    decayKeyframes: { 100: 12, 1000: 7, 3000: 4 },
-    excite: { harmonics: 3, position: 0.12, amplitude: 0.5 },
-    holdDb: -12,
-    releaseTime: 0.4
-  },
-  klavierHammer: {
-    name: "Klavier Hammer (Saitenmodell)",
-    synthesis: "string",
-    level: 1,
-    brightness: 0.5,
-    decayKeyframes: { 100: 12, 1000: 7, 3000: 4 },
-    excite: { contactKeyframes: { 65: 0.003, 260: 0.0012, 1000: 0.0004, 4000: 0.00012 }, position: 0.12, amplitude: 0.5 },
-    onsetTime: 0.008,
-    releaseTime: 0.4
-  },
-  klavierHammerHalten: {
-    name: "Klavier Hammer gehalten (Saitenmodell)",
+  // `excite` die Anregung: Rauschstoß (`harmonics` Grenze des Tiefpasses als Vielfaches der Grundfrequenz, kleiner =
+  // weicher) oder Hammer (`contactKeyframes` Kontaktzeit in Sekunden je Frequenz), `position` Anschlagort als Anteil
+  // der Saite, `amplitude` Effektivwert. `holdDb`: Der Grundton klingt bis zu diesem Pegel ab, dann friert der Ton
+  // als Wellenform ein, bis man loslässt. `onsetTime`: eine neue Stimme wird so lange eingeblendet. `releaseTime`:
+  // Abklingzeit nach dem Loslassen.
+  klavier: {
+    name: "Klavier (Karplus)",
     synthesis: "string",
     level: 1,
     brightness: 0.5,
@@ -286,19 +119,39 @@ export const INSTRUMENTS = {
     holdDb: -12,
     onsetTime: 0.008,
     releaseTime: 0.4
+  },
+  epianoKarplus: {
+    name: "E-Piano (Karplus)",
+    synthesis: "string",
+    level: 1,
+    brightness: 0.5,
+    decayKeyframes: { 100: 12, 1000: 7, 3000: 4 },
+    excite: { harmonics: 3, position: 0.12, amplitude: 0.5 },
+    holdDb: -12,
+    releaseTime: 0.4
+  },
+  harfe: {
+    name: "Harfe (Karplus)",
+    synthesis: "string",
+    level: 1,
+    brightness: 0.45,
+    decayKeyframes: { 100: 12, 1000: 6, 3000: 3 },
+    excite: { harmonics: 4, position: 0.3, amplitude: 0.5 },
+    holdDb: -12,
+    releaseTime: 1.5
   },
 
   // Streichmodell (Worklet): `bowed.position` Bogen als Anteil der Saite vom Steg, `slope` Reibung (kleiner = mehr
   // Druck), `velocity` Bogengeschwindigkeit, `pole` Dämpfung am Steg (größer = dunkler), `loss` Verlust je
-  // Reflexion, `releaseLoss` nach dem Loslassen, `correction` Stimmkorrektur in Samples (in node gemessen).
-  // `body` Korpus in festen Hz: Tiefpass `lowpass` und eine Resonanz (`resonance`, `gainDb`, Güte `q`).
-  streichCello: {
-    name: "Cello-artig (Streichmodell)",
+  // Reflexion, `correction` Stimmkorrektur in Samples (in node gemessen). `body` Korpus in festen Hz: Tiefpass
+  // `lowpass` und eine Resonanz (`resonance`, `gainDb`, Güte `q`). `releaseTime`: Ausklang nach dem Loslassen.
+  akkordeon: {
+    name: "Akkordeon (Waveguide)",
     synthesis: "bowed",
     level: 0.8,
     attackTime: 0.12,
-    releaseTime: 0.5,
-    bowed: { position: 0.13, slope: 3, velocity: 0.25, pole: 0.6, loss: 0.95, releaseLoss: 0.85, correction: 0.2 },
+    releaseTime: 1.2,
+    bowed: { position: 0.13, slope: 3, velocity: 0.25, pole: 0.6, loss: 0.95, correction: 0.2 },
     body: { lowpass: 2500, resonance: 220, gainDb: 6, q: 1.5 }
   }
 };

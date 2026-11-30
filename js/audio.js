@@ -1,5 +1,5 @@
 import { INSTRUMENTS } from "./instruments.js";
-import { designString, designBowed, loopGain } from "./string-worklet.js";
+import { designString, designBowed, loopGain, bowReleaseLoss } from "./string-worklet.js";
 
 const STRING_WORKLET_URL = new URL("./string-worklet.js", import.meta.url);
 const WORKLET_KINDS = { string: "pluck", bowed: "bow" };
@@ -630,7 +630,10 @@ export class AudioEngine {
     if (voice.worklet) {
       // Gezupft: die Schleife dämpft stärker (Abklingzeit = Ausklang); gestrichen: der Bogen hebt ab.
       const msg = { type: "off", id: voice.id };
-      if (instrument.synthesis === "bowed") Object.assign(msg, { bowRelease: 0.05, loss: instrument.bowed.releaseLoss });
+      if (instrument.synthesis === "bowed") {
+        const design = this.stringDesign(instrument, voice.baseFrequency);
+        Object.assign(msg, { bowRelease: 0.05, loss: bowReleaseLoss(design, voice.baseFrequency, instrument.releaseTime) });
+      }
       else {
         msg.g = loopGain(this.stringDesign(instrument, voice.baseFrequency), voice.baseFrequency, this.ctx.sampleRate, instrument.releaseTime);
         msg.release = instrument.releaseTime;

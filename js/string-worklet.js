@@ -123,6 +123,12 @@ export function designBowed(freq, sampleRate, { position = 0.13, pole = 0.6, los
   return { N, eta, bridge, neck: Math.max(1, N - bridge), pole, loss, magnitude: onePoleMagnitude(pole, w) };
 }
 
+// Verlust am Steg nach dem Loslassen: Je Periode wird einmal am Steg reflektiert (Verlust und Stegfilter), damit
+// klingt der Ton in `t60` Sekunden um 60 dB ab, tief wie hoch.
+export function bowReleaseLoss(design, freq, t60) {
+  return Math.min(0.9999, Math.pow(10, -3 / (freq * t60)) / design.magnitude);
+}
+
 // Alle Stimmen. Speicher wird einmal angelegt, damit im Audio-Thread nichts angelegt wird.
 export class StringBank {
   constructor(sampleRate) {
@@ -134,6 +140,8 @@ export class StringBank {
         buf: new Float32Array(DELAY_SIZE), buf2: new Float32Array(DELAY_SIZE), w: 0,
         N: 1, eta: 0, apX: 0, apY: 0, s: 0, g: 0, prev: 0,
         bridge: 1, neck: 1, pole: 0, loss: 1, lp: 0, bow: 0, bowTarget: 0, bowStep: 0, slope: 3,
+        // Kopplung des Bogens an die Saite (1 = aufgelegt); beim Loslassen auf 0, sonst dämpfte der ruhende Bogen.
+        couple: 1, coupleStep: 0,
         b0: 1, b1: 0, b2: 0, a1: 0, a2: 0, x1: 0, x2: 0, y1: 0, y2: 0, dc: 0, dcPrev: 0,
         // Korpus (nur Streichmodell): zwei Biquads hintereinander, je b0 b1 b2 a1 a2 und x1 x2 y1 y2.
         hasBody: false, body: new Float64Array(10), bodyState: new Float64Array(8),
@@ -213,6 +221,8 @@ export class StringBank {
         v.slope = msg.bow.slope;
         v.bowTarget = msg.bow.velocity;
         v.bowStep = (msg.bow.velocity - v.bow) / Math.max(1, Math.round(msg.bow.attack * this.sampleRate));
+        v.couple = 1;
+        v.coupleStep = 0;
       }
       return;
     }
@@ -233,6 +243,7 @@ export class StringBank {
       else {
         v.bowTarget = 0;
         v.bowStep = -v.bow / Math.max(1, Math.round(msg.bowRelease * this.sampleRate));
+        v.coupleStep = -1 / Math.max(1, Math.round(msg.bowRelease * this.sampleRate));
         v.loss = msg.loss;
       }
     } else if (msg.type === "stop") {
@@ -442,7 +453,14 @@ export class StringBank {
       const u2 = u * u;
       let f = 1 / (u2 * u2);
       if (f > 1) f = 1;
-      const force = dv * f;
+      if (v.coupleStep !== 0) {
+        v.couple += v.coupleStep;
+        if (v.couple <= 0) {
+          v.couple = 0;
+          v.coupleStep = 0;
+        }
+      }
+      const force = dv * f * v.couple;
       neck[v.w & DELAY_MASK] = bridgeRefl + force;
       bridge[v.w & DELAY_MASK] = nutRefl + force;
       v.w = (v.w + 1) & DELAY_MASK;

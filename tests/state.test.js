@@ -13,7 +13,7 @@ test("Startwerte", () => {
     useTuning: false,
     a4Frequency: 440,
     transpose: 0,
-    instrument: "piano",
+    instrument: "klavier",
     sustain: false,
     keyboardStartMidi: 45,
     keyboardKeyCount: 26

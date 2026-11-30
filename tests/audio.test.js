@@ -367,22 +367,22 @@ test("bassShelf: ab 300 Hz nichts, darunter Absenkung wie bassWeight und Ausglei
 });
 
 test("Subtraktiv: Oszillator durch Tiefpass, Filterverlauf in Vielfachen der Grundfrequenz (K7.5)", () => {
-  const engine = makeEngine("vergleichSub");
+  const engine = makeEngine("synth");
   engine.noteOn(60, 400);
   const voice = engine.voiceAt(60);
   const filter = voice.osc.connectedTo[0];
   assert.equal(filter.type, "lowpass");
   assert.equal(filter.connectedTo[0], voice.gain);
-  const f = INSTRUMENTS.vergleichSub.filter;
+  const f = INSTRUMENTS.synth.filter;
   assert.deepEqual(filter.frequency.calls.find(c => c[0] === "setValueAtTime"), ["setValueAtTime", f.start * 400, 0]);
   assert.deepEqual(filter.frequency.calls.at(-1).slice(0, 3), ["setTargetAtTime", f.sustain * 400, f.attack]);
 });
 
 test("FM: je Paar Träger und Modulator; Umstimmen bewegt beide und die Auslenkung (K7.5)", () => {
-  const engine = makeEngine("fmEpiano");
+  const engine = makeEngine("pianoFm");
   engine.noteOn(60, 400);
   const voice = engine.voiceAt(60);
-  assert.equal(voice.oscs.length, 2 * INSTRUMENTS.fmEpiano.pairs.length);
+  assert.equal(voice.oscs.length, 2 * INSTRUMENTS.pianoFm.pairs.length);
   engine.ctx.currentTime = 1;
   engine.retuneAllVoices(() => 500);
   const targets = voice.followers.map(({ param }) => param.calls.at(-1));
@@ -401,7 +401,7 @@ test("FM: je Paar Träger und Modulator; Umstimmen bewegt beide und die Auslenku
 });
 
 test("FM: tiefe Töne bekommen das Kuhschwanzfilter, hohe nicht (K7.5)", () => {
-  const engine = makeEngine("fmGlocke");
+  const engine = makeEngine("glocke");
   engine.noteOn(40, 82);
   engine.noteOn(70, 466);
   const low = engine.voiceAt(40).oscs[0].connectedTo[0].connectedTo[0];
@@ -410,7 +410,7 @@ test("FM: tiefe Töne bekommen das Kuhschwanzfilter, hohe nicht (K7.5)", () => {
 });
 
 test("Saitenmodell: Stimmen laufen über Nachrichten ans Worklet, gesammelt bis es geladen ist (K7.5)", () => {
-  const engine = makeEngine("saiteHarfe");
+  const engine = makeEngine("harfe");
   engine.noteOn(60, 261.6);
   const voice = engine.voiceAt(60);
   assert.equal(voice.worklet, true);
@@ -418,7 +418,7 @@ test("Saitenmodell: Stimmen laufen über Nachrichten ans Worklet, gesammelt bis 
   assert.equal(on.type, "on");
   assert.equal(on.kind, "pluck");
   assert.equal(on.id, voice.id);
-  assert.ok(on.design.N > 100 && on.excite.harmonics === INSTRUMENTS.saiteHarfe.excite.harmonics);
+  assert.ok(on.design.N > 100 && on.excite.harmonics === INSTRUMENTS.harfe.excite.harmonics);
 
   engine.retuneAllVoices(() => 262);
   assert.deepEqual([engine.stringQueue.at(-1).type, engine.stringQueue.at(-1).id], ["tune", voice.id]);
@@ -428,28 +428,28 @@ test("Saitenmodell: Stimmen laufen über Nachrichten ans Worklet, gesammelt bis 
   const off = engine.stringQueue.at(-1);
   assert.equal(off.type, "off");
   assert.ok(off.g < on.design.g);
-  assert.equal(voice.releaseEnd, 1 + INSTRUMENTS.saiteHarfe.releaseTime);
+  assert.equal(voice.releaseEnd, 1 + INSTRUMENTS.harfe.releaseTime);
 
-  engine.ctx.currentTime = 1 + INSTRUMENTS.saiteHarfe.releaseTime + 0.1;
+  engine.ctx.currentTime = 1 + INSTRUMENTS.harfe.releaseTime + 0.1;
   engine.run();
   assert.deepEqual(engine.stringQueue.at(-1), { type: "stop", id: voice.id });
   assert.equal(engine.voices.has(60), false);
 });
 
 test("Streichmodell: Anschlag mit Bogen, Loslassen hebt den Bogen ab (K7.5)", () => {
-  const engine = makeEngine("streichCello");
+  const engine = makeEngine("akkordeon");
   engine.noteOn(48, 130.8);
   const on = engine.stringQueue.at(-1);
   assert.equal(on.kind, "bow");
-  assert.equal(on.bow.attack, INSTRUMENTS.streichCello.attackTime);
+  assert.equal(on.bow.attack, INSTRUMENTS.akkordeon.attackTime);
   engine.noteOff(48);
   const off = engine.stringQueue.at(-1);
-  assert.equal(off.loss, INSTRUMENTS.streichCello.bowed.releaseLoss);
+  assert.ok(off.loss > INSTRUMENTS.akkordeon.bowed.loss && off.loss < 1);   // Ausklang länger als der Klang dämpft
   assert.equal(on.body.length, 10);
 });
 
 test("FM: Startzeit erst nach dem Anlegen der Knoten, Modulationsstärke bei kurzem Anschlag sofort auf dem Gipfel (K7.5)", () => {
-  const engine = makeEngine("fmEpiano");
+  const engine = makeEngine("pianoFm");
   engine.ensureStarted();
   // Das Anlegen der Knoten kostet Zeit: Jeder Oszillator rückt die Uhr um 4 ms vor.
   const create = engine.ctx.createOscillator.bind(engine.ctx);
@@ -460,29 +460,30 @@ test("FM: Startzeit erst nach dem Anlegen der Knoten, Modulationsstärke bei kur
   assert.equal(voice.envelope.startTime, t);
   const gainTimes = voice.gain.gain.calls.filter(c => c[0] !== "cancelScheduledValues").map(c => c.at(-1));
   assert.ok(gainTimes.every(time => time >= t), `Lautstärke vor ${t} geplant: ${gainTimes}`);
-  const pair = INSTRUMENTS.fmEpiano.pairs[0];
+  const pair = INSTRUMENTS.pianoFm.pairs[0];
   const index = voice.curves[0];
   const set = index.param.calls.filter(c => c[0] === "setValueAtTime");
   assert.deepEqual(set.at(-1), ["setValueAtTime", pair.index.peak * index.scale, t]);
 });
 
 test("Saitenmodell mit Haltepegel: Anschlag schickt Haltezeitpunkt, Loslassen die Ausklangzeit (K7.5)", () => {
-  const engine = makeEngine("saiteHarfe");
-  engine.instruments = { ...INSTRUMENTS, test: { ...INSTRUMENTS.saiteHarfe, holdDb: -12, onsetTime: 0.008,
+  const engine = makeEngine("harfe");
+  engine.instruments = { ...INSTRUMENTS, test: { ...INSTRUMENTS.harfe, holdDb: -12, onsetTime: 0.008,
     excite: { contactKeyframes: { 100: 0.002, 1000: 0.0004 }, position: 0.12, amplitude: 0.5 } } };
   engine.setInstrument("test");
   engine.noteOn(60, 261.6);
   const on = engine.stringQueue.at(-1);
-  const t60 = interpolateKeyframes(261.6, INSTRUMENTS.saiteHarfe.decayKeyframes);
+  const t60 = interpolateKeyframes(261.6, INSTRUMENTS.harfe.decayKeyframes);
   assert.equal(on.hold.after, Math.round(t60 * 12 / 60 * 48000));
   assert.equal(on.onset, Math.round(0.008 * 48000));
   assert.ok(Math.abs(on.excite.contact - interpolateKeyframes(261.6, { 100: 0.002, 1000: 0.0004 })) < 1e-12);
   engine.retuneAllVoices(() => 270);
   assert.equal(engine.stringQueue.at(-1).design.freq, 270);
   engine.noteOff(60);
-  assert.equal(engine.stringQueue.at(-1).release, INSTRUMENTS.saiteHarfe.releaseTime);
+  assert.equal(engine.stringQueue.at(-1).release, INSTRUMENTS.harfe.releaseTime);
   // Ohne Haltepegel bleibt alles wie bisher.
-  engine.setInstrument("saiteHarfe");
+  engine.instruments.ohneHalten = { ...INSTRUMENTS.harfe, holdDb: undefined };
+  engine.setInstrument("ohneHalten");
   engine.noteOn(62, 293.7);
   assert.equal(engine.stringQueue.at(-1).hold, undefined);
 });

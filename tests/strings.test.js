@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { StringBank, designString, designBowed, partialFrequency, loopGain, MAX_VOICES } from "../js/string-worklet.js";
+import { StringBank, designString, designBowed, bowReleaseLoss, partialFrequency, loopGain, MAX_VOICES } from "../js/string-worklet.js";
 import { INSTRUMENTS } from "../js/instruments.js";
 
 globalThis.window ??= {};
@@ -122,7 +122,7 @@ test("Saiten- und Streichinstrumente: Pegel je Ton wie bei den übrigen, Spitze 
 test("Streichmodell: der Korpus dämpft die Höhen (K7.5)", () => {
   const brightness = body => {
     const bank = new StringBank(SR);
-    const bowed = INSTRUMENTS.streichCello.bowed;
+    const bowed = INSTRUMENTS.akkordeon.bowed;
     bank.handle({ type: "on", id: 1, kind: "bow", design: designBowed(220, SR, bowed), shelf: FLAT, level: 1, body,
       bow: { slope: bowed.slope, velocity: bowed.velocity, attack: 0.1 } });
     const x = render(bank, 0.6).subarray(SR * 0.3);
@@ -130,7 +130,7 @@ test("Streichmodell: der Korpus dämpft die Höhen (K7.5)", () => {
     for (let i = 1; i < x.length; i++) { e += x[i] * x[i]; d += (x[i] - x[i - 1]) ** 2; }
     return Math.sqrt(d / e);
   };
-  assert.ok(brightness(bodyCoefficients(INSTRUMENTS.streichCello.body, SR)) < 0.8 * brightness(undefined));
+  assert.ok(brightness(bodyCoefficients(INSTRUMENTS.akkordeon.body, SR)) < 0.8 * brightness(undefined));
 });
 
 test("StringBank: erneuter Anschlag derselben Nummer nimmt dieselbe Stimme; stop blendet aus und gibt sie frei", () => {
@@ -266,3 +266,22 @@ test("Loslassen und Neu-Anschlag ändern die Schleifenverstärkung gleitend, ohn
     assert.ok(click(after, 0, 0.1) < 1.1 * click(before, 0.4, 0.5), `${freq} Hz Loslassen`);
   }
 });
+
+// Hohe Töne (ab etwa 500 Hz) verklingen schneller, weil das Stegfilter dort je Periode mehr dämpft.
+test("Streichmodell: Loslassen hebt den Bogen ab, tiefe und mittlere Töne klingen in releaseTime aus (K7.5)", () => {
+  const inst = INSTRUMENTS.akkordeon;
+  for (const freq of [65.4, 261.6, 1046.5]) {
+    const bank = new StringBank(SR);
+    const design = designBowed(freq, SR, inst.bowed);
+    bank.handle({ type: "on", id: 1, kind: "bow", design, shelf: FLAT, level: 1,
+      bow: { slope: inst.bowed.slope, velocity: inst.bowed.velocity, attack: 0.1 } });
+    const held = render(bank, 1);
+    bank.handle({ type: "off", id: 1, bowRelease: 0.05, loss: bowReleaseLoss(design, freq, inst.releaseTime) });
+    const x = render(bank, inst.releaseTime + 0.2);
+    const level = rmsOf(held, 0.8, 1);
+    // Nach einem Viertel noch hörbar (über −40 dB), am Ende verklungen.
+    if (freq < 300) assert.ok(rmsOf(x, inst.releaseTime / 4 - 0.05, inst.releaseTime / 4) > 0.01 * level, `${freq} Hz klingt nach`);
+    assert.ok(rmsOf(x, inst.releaseTime, inst.releaseTime + 0.2) < 0.005 * level, `${freq} Hz verklungen`);
+  }
+});
+
