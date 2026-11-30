@@ -14,6 +14,7 @@ export const MAX_VOICES = 64;
 const DELAY_SIZE = 8192;
 const DELAY_MASK = DELAY_SIZE - 1;
 const FADE_SAMPLES = 256;
+const MAX_LOOP_GAIN = 0.99999;
 
 // Phasenverzögerung in Samples bei der Kreisfrequenz w (Bogenmaß je Sample).
 // Allpass erster Ordnung H = (c + z⁻¹) / (1 + c z⁻¹).
@@ -79,20 +80,23 @@ export function partialFrequency(d, n, sampleRate) {
 }
 
 // Schleife einer gezupften Saite: Grundton genau `freq`. `t60`: Abklingzeit des Grundtons auf −60 dB.
-// `brightness` 0 … 1 (1 = hell): Tiefpass s = 0,5 · (1 − brightness).
+// `brightness` 0 … 1 (1 = hell): Tiefpass s = 0,5 · (1 − brightness). Hohe Töne laufen öfter um; dämpfte der Tiefpass
+// den Grundton dort stärker als `t60` erlaubt, wird er schwächer (sonst verklänge der Ton in Bruchteilen einer Sekunde).
 export function designString(freq, sampleRate, { brightness = 0.5, t60 = 3 } = {}) {
-  const s = 0.5 * (1 - brightness);
   const w = 2 * Math.PI * freq / sampleRate;
-  const design = { ...splitDelay(sampleRate / freq, lowpassDelay(s, w), w), s };
   const loss = Math.pow(10, -3 / (freq * t60));
-  design.g = Math.min(0.99999, loss / lowpassMagnitude(s, w));
+  // |H|² = 1 − 2 s (1 − s)(1 − cos w) darf nicht unter (loss / MAX_LOOP_GAIN)² fallen.
+  const limit = (1 - (loss / MAX_LOOP_GAIN) ** 2) / (2 * (1 - Math.cos(w)));
+  const s = Math.min(0.5 * (1 - brightness), limit < 0.25 ? (1 - Math.sqrt(1 - 4 * limit)) / 2 : 0.5);
+  const design = { ...splitDelay(sampleRate / freq, lowpassDelay(s, w), w), s };
+  design.g = Math.min(MAX_LOOP_GAIN, loss / lowpassMagnitude(s, w));
   return design;
 }
 
 // Schleifenverstärkung für eine andere Abklingzeit (Ausklang nach dem Loslassen).
 export function loopGain(design, freq, sampleRate, t60) {
   const w = 2 * Math.PI * freq / sampleRate;
-  return Math.min(0.99999, Math.pow(10, -3 / (freq * t60)) / lowpassMagnitude(design.s, w));
+  return Math.min(MAX_LOOP_GAIN, Math.pow(10, -3 / (freq * t60)) / lowpassMagnitude(design.s, w));
 }
 
 // Streichmodell: Bogen bei `position` (Anteil der Saite vom Steg), Stegfilter mit Pol `pole` und Verlust `loss`.
@@ -200,26 +204,38 @@ export class StringBank {
     }
   }
 
-  // Rauschstoß, durch einen Tiefpass weicher (`softness` 0 … 0,99) und mit einem Kammfilter für den Zupfort
-  // (`position`, Anteil der Saite). Er wird zum Inhalt der Schleife addiert, ein erneuter Anschlag klingt weiter.
-  excite(v, { softness = 0.5, position = 0.2, amplitude = 1, seed = 1 }) {
+  // Rauschstoß über eine Schwingungsdauer, zweimal tiefpassgefiltert mit der Grenze `harmonics` × Grundfrequenz (darüber
+  // fallen die Teiltöne etwa mit 1/n² ab wie bei einer gezupften Saite), mit einem Kammfilter für den Zupfort
+  // (`position`, Anteil der Saite) und auf den Effektivwert `amplitude` gebracht, damit jede Tonhöhe gleich laut
+  // beginnt. Er wird zum Inhalt der Schleife addiert, ein erneuter Anschlag klingt weiter.
+  excite(v, { harmonics = 8, position = 0.2, amplitude = 0.5, seed = 1 }) {
     let state = seed >>> 0 || 1;
-    let lp = 0;
     const len = v.N;
-    const shift = Math.max(1, Math.round(position * len));
     const noise = v.buf2;
     for (let i = 0; i < len; i++) {
       state = (state * 1664525 + 1013904223) >>> 0;
-      lp = (1 - softness) * (state / 2147483648 - 1) + softness * lp;
-      noise[i] = lp;
+      noise[i] = state / 2147483648 - 1;
+    }
+    // Einpolig, im Kreis über die Schwingungsdauer: der erste Durchgang wärmt das Filter an.
+    const cutoff = Math.min(harmonics * this.sampleRate / len, 0.45 * this.sampleRate);
+    const p = Math.exp(-2 * Math.PI * cutoff / this.sampleRate);
+    for (let pass = 0; pass < 2; pass++) {
+      let lp = 0;
+      for (let i = 0; i < 2 * len; i++) {
+        lp = (1 - p) * noise[i % len] + p * lp;
+        if (i >= len) noise[i - len] = lp;
+      }
     }
     let mean = 0;
     for (let i = 0; i < len; i++) mean += noise[i];
     mean /= len;
-    for (let i = 0; i < len; i++) {
-      const e = (noise[i] - mean) - (i >= shift ? noise[i - shift] - mean : 0);
-      v.buf[(v.w - len + i) & DELAY_MASK] += amplitude * e;
-    }
+    const shift = Math.max(1, Math.round(position * len));
+    // Kammfilter im Kreis; buf2 dient als Zwischenspeicher hinter der Schwingungsdauer.
+    for (let i = 0; i < len; i++) noise[len + i] = (noise[i] - mean) - (noise[(i - shift + len) % len] - mean);
+    let energy = 0;
+    for (let i = 0; i < len; i++) energy += noise[len + i] * noise[len + i];
+    const scale = energy > 0 ? amplitude / Math.sqrt(energy / len) : 0;
+    for (let i = 0; i < len; i++) v.buf[(v.w - len + i) & DELAY_MASK] += scale * noise[len + i];
   }
 
   process(out) {

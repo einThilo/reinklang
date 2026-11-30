@@ -350,6 +350,10 @@ test("bassShelf: ab 300 Hz nichts, darunter Absenkung wie bassWeight und Ausglei
   assert.ok(Math.abs(low.gainDb - 20 * Math.log10((65 / 200) / 3)) < 1e-9);
   assert.ok(low.makeup > 1);
   assert.ok(bassShelf(150, 48000).gainDb > low.gainDb);
+  // Ein Spektrum mit weniger Obertönen verliert mehr durch die Absenkung und braucht mehr Ausgleich.
+  const soft = bassShelf(65, 48000, k => 1 / (1 + (k / 3) ** 2));
+  assert.equal(soft.gainDb, low.gainDb);
+  assert.ok(soft.makeup > low.makeup);
 });
 
 test("Subtraktiv: Oszillator durch Tiefpass, Filterverlauf in Vielfachen der Grundfrequenz (K7.5)", () => {
@@ -404,7 +408,7 @@ test("Saitenmodell: Stimmen laufen über Nachrichten ans Worklet, gesammelt bis 
   assert.equal(on.type, "on");
   assert.equal(on.kind, "pluck");
   assert.equal(on.id, voice.id);
-  assert.ok(on.design.N > 100 && on.excite.softness === INSTRUMENTS.saiteHarfe.excite.softness);
+  assert.ok(on.design.N > 100 && on.excite.harmonics === INSTRUMENTS.saiteHarfe.excite.harmonics);
 
   engine.retuneAllVoices(() => 262);
   assert.deepEqual([engine.stringQueue.at(-1).type, engine.stringQueue.at(-1).id], ["tune", voice.id]);

@@ -193,35 +193,46 @@ export const INSTRUMENTS = {
   },
 
   // Saitenmodell (Worklet): `brightness` 0 … 1, `decayKeyframes` Abklingzeit des Grundtons auf −60 dB je Frequenz,
-  // `excite` der Rauschstoß (softness 0 … 0,99 weicher, position Zupfort als Anteil der Saite). `releaseTime` ist die
-  // Abklingzeit nach dem Loslassen.
+  // `excite` der Rauschstoß (`harmonics` Grenze des Tiefpasses als Vielfaches der Grundfrequenz, kleiner = weicher;
+  // `position` Zupfort als Anteil der Saite; `amplitude` Effektivwert). `releaseTime` ist die Abklingzeit nach dem
+  // Loslassen.
   vergleichSaite: {
     name: "Vergleich: Saitenmodell",
     synthesis: "string",
-    level: 1.1,
+    level: 1,
     brightness: 0.6,
-    decayKeyframes: { 100: 6, 1000: 5, 3000: 3 },
-    excite: { softness: 0.3, position: 0.15, amplitude: 1 },
+    decayKeyframes: { 100: 10, 1000: 7, 3000: 4 },
+    excite: { harmonics: 5, position: 0.15, amplitude: 0.5 },
     releaseTime: 0.6
   },
   saiteHarfe: {
     name: "Harfe (Saitenmodell)",
     synthesis: "string",
-    level: 0.95,
+    level: 1,
     brightness: 0.45,
-    decayKeyframes: { 100: 9, 1000: 4, 3000: 1.5 },
-    excite: { softness: 0.45, position: 0.3, amplitude: 1 },
+    decayKeyframes: { 100: 12, 1000: 6, 3000: 3 },
+    excite: { harmonics: 4, position: 0.3, amplitude: 0.5 },
+    releaseTime: 1.5
+  },
+  saiteHarfeWeich: {
+    name: "Harfe weich (Saitenmodell)",
+    synthesis: "string",
+    level: 1,
+    brightness: 0.3,
+    decayKeyframes: { 100: 12, 1000: 6, 3000: 3 },
+    excite: { harmonics: 2.5, position: 0.4, amplitude: 0.5 },
     releaseTime: 1.5
   },
   saiteGitarre: {
     name: "Gitarre (Saitenmodell)",
     synthesis: "string",
-    level: 0.95,
+    level: 1,
     brightness: 0.75,
-    decayKeyframes: { 100: 6, 1000: 3, 3000: 1 },
-    excite: { softness: 0.1, position: 0.1, amplitude: 1 },
+    decayKeyframes: { 100: 8, 1000: 5, 3000: 3 },
+    excite: { harmonics: 8, position: 0.1, amplitude: 0.5 },
     releaseTime: 0.25
   },
+
   // Streichmodell (Worklet): `bowed.position` Bogen als Anteil der Saite vom Steg, `slope` Reibung (kleiner = mehr
   // Druck), `velocity` Bogengeschwindigkeit, `pole` Dämpfung am Steg (größer = dunkler), `loss` Verlust je
   // Reflexion, `releaseLoss` nach dem Loslassen, `correction` Stimmkorrektur in Samples (in node gemessen).

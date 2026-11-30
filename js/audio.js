@@ -52,10 +52,11 @@ export function applyBass(amplitudes, baseFreq) {
 
 // K7.5: Für Verfahren ohne berechnete Wellenform (FM, Saitenmodell) wird die Bassgewichtung mit einem Kuhschwanzfilter
 // (lowshelf, wie BiquadFilterNode) bei SHELF_FREQ genähert: Es senkt den Grundton gegenüber 300–2000 Hz um dasselbe
-// Verhältnis wie `bassWeight`. `makeup` gleicht den Verlust aus, gemessen als Effektivwert an einem Spektrum 1/k.
+// Verhältnis wie `bassWeight`. `makeup` gleicht den Verlust aus, gemessen als Effektivwert an einem Spektrum
+// (Stärke je Teilton k), sonst 1/k. Das Saitenmodell gibt das Spektrum seines Rauschstoßes an.
 const SHELF_FREQ = 250;
 
-export function bassShelf(baseFreq, sampleRate) {
+export function bassShelf(baseFreq, sampleRate, spectrum = k => 1 / k) {
   if (baseFreq >= BASS_FROM) return { gainDb: 0, makeup: 1 };
   const ratio = bassWeight(baseFreq, baseFreq) / bassWeight(BASS_FROM, baseFreq);
   const gainDb = 20 * Math.log10(ratio);
@@ -63,7 +64,7 @@ export function bassShelf(baseFreq, sampleRate) {
   let before = 0;
   let after = 0;
   for (let k = 1; k <= 40 && k * baseFreq < sampleRate / 2; k++) {
-    const a = 1 / k;
+    const a = spectrum(k);
     before += a * a;
     after += (a * biquadMagnitude(c, k * baseFreq, sampleRate)) ** 2;
   }
@@ -289,7 +290,9 @@ export class AudioEngine {
   // Anschlag einer Saiten- oder Streichstimme; eine klingende wird erneut gezupft bzw. weiter gestrichen.
   startWorkletVoice(voice, instrument, freq) {
     const sr = this.ctx.sampleRate;
-    const shelf = bassShelf(freq, sr);
+    // Gezupft: Spektrum des Rauschstoßes nach dem zweifachen Tiefpass (Grenze `harmonics`).
+    const h = instrument.excite?.harmonics;
+    const shelf = h ? bassShelf(freq, sr, k => 1 / (1 + (k / h) ** 2)) : bassShelf(freq, sr);
     const msg = {
       type: "on", id: voice.id, kind: WORKLET_KINDS[instrument.synthesis],
       design: this.stringDesign(instrument, freq),

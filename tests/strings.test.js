@@ -34,7 +34,7 @@ function measure(x, from, freq) {
 
 function pluck(bank, id, freq, options = {}) {
   bank.handle({ type: "on", id, kind: "pluck", design: designString(freq, SR, options), shelf: FLAT, level: 1,
-    excite: { softness: 0.3, position: 0.2, amplitude: 1, seed: id } });
+    excite: { harmonics: 6, position: 0.2, amplitude: 0.5, seed: id } });
 }
 
 test("designString: Grundton genau, auch hoch; Teiltöne harmonisch (K7.5)", () => {
@@ -44,6 +44,33 @@ test("designString: Grundton genau, auch hoch; Teiltöne harmonisch (K7.5)", () 
   }
   const d = designString(261.6, SR, { brightness: 0.6 });
   assert.ok(Math.abs(cents(partialFrequency(d, 8, SR) / partialFrequency(d, 1, SR), 8)) < 1);
+});
+
+test("designString: auch hohe Töne erreichen ihre Abklingzeit (Schleifentiefpass nicht stärker als erlaubt) (K7.5)", () => {
+  for (const freq of [261.6, 1046.5, 2093, 4186]) {
+    const t60 = 4;
+    const d = designString(freq, SR, { brightness: 0.6, t60 });
+    const w = 2 * Math.PI * freq / SR;
+    const perPass = d.g * Math.hypot((1 - d.s) + d.s * Math.cos(w), d.s * Math.sin(w));
+    const seconds = -3 / (freq * Math.log10(perPass));
+    assert.ok(Math.abs(seconds - t60) < 0.05, `${freq} Hz: ${seconds} s`);
+    assert.ok(d.g <= 1 && d.s >= 0);
+  }
+});
+
+test("Rauschstoß: gleicher Effektivwert bei jeder Tonhöhe, kleineres harmonics ist dunkler (K7.5)", () => {
+  const burst = (freq, harmonics) => {
+    const bank = new StringBank(SR);
+    bank.handle({ type: "on", id: 1, kind: "pluck", design: designString(freq, SR), shelf: FLAT, level: 1,
+      excite: { harmonics, position: 0.2, amplitude: 0.5, seed: 9 } });
+    const v = bank.find(1);
+    const x = Array.from({ length: v.N }, (_, i) => v.buf[(v.w - v.N + i) & 8191]);
+    const energy = x.reduce((e, a) => e + a * a, 0);
+    const diff = x.reduce((e, a, i) => e + (a - x[(i + v.N - 1) % v.N]) ** 2, 0);
+    return { rms: Math.sqrt(energy / v.N), brightness: Math.sqrt(diff / energy) };
+  };
+  for (const freq of [65.4, 440, 2093]) assert.ok(Math.abs(burst(freq, 5).rms - 0.5) < 1e-6, `${freq} Hz`);
+  assert.ok(burst(220, 2.5).brightness < 0.7 * burst(220, 8).brightness);
 });
 
 test("Gezupfte Stimme klingt auf der gerechneten Tonhöhe", () => {
