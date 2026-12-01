@@ -550,28 +550,38 @@ body.layout-block4 #modul-instrument .param-reset { border-radius: var(--rund); 
    außen rund, innen eckig. */
 #param-overlay {
   --f: var(--fuge, 1px);
+  --fs: clamp(11px, 3.4vmin, 18px);
+  --fit: var(--fs);
   grid-area: 1 / 5 / 6 / 9;
   z-index: 4;
-  display: grid;
-  grid-template-columns: max(44px, 3.4em) minmax(0, 1fr) auto max(44px, 3.4em);
-  grid-template-rows: auto minmax(0, 1fr) max(28px, 2.1em) max(32px, 2.4em);
-  grid-template-areas:
-    "head head   head   head"
-    "help help   help   help"
-    "down field  std    up"
-    "down slider slider up";
-  gap: 0;
   margin: var(--f);
-  padding: calc(2 * var(--f));
   box-sizing: border-box;
   border-radius: var(--rund, 3px);
   background: #1b1c1f;
   /* Außen ein Rand im Hintergrund, damit die farbigen Kacheln nicht durch den Abstand scheinen. */
   box-shadow: inset 0 0 0 1px #000, 0 0 0 var(--f) var(--bg, #141517);
   color: #ccc;
-  font-size: clamp(11px, 3.4vmin, 18px);
   min-height: 0;
   overflow: hidden;
+}
+/* Nachtrag 6: Bei wenig Platz schrumpft die Schrift mit Höhe und Breite des Overlays (wie der Intervall-Streifen,
+   Z3.12), alle Maße hängen an ihr; so steht nichts über. Ältere Browser behalten --fs. */
+@supports (container-type: size) {
+  #param-overlay { container-type: size; --fit: min(var(--fs), 10cqh, 5cqw); }
+}
+#param-overlay .param-overlay-body {
+  display: grid;
+  grid-template-columns: 3.4em minmax(4.5em, 1fr) auto 3.4em;
+  grid-template-rows: auto minmax(0, 1fr) 2.1em 2.4em;
+  grid-template-areas:
+    "head head   head   head"
+    "help help   help   help"
+    "down field  std    up"
+    "down slider slider up";
+  height: 100%;
+  box-sizing: border-box;
+  padding: calc(2 * var(--f));
+  font-size: var(--fit);
 }
 #param-overlay[hidden], #app:not([data-modul="instrument"]) #param-overlay { display: none; }
 #param-overlay .param-overlay-head {
@@ -598,8 +608,8 @@ body.layout-block4 #modul-instrument .param-reset { border-radius: var(--rund); 
 }
 #param-overlay :is(.param-cancel, .param-done) {
   flex: none;
-  width: max(32px, 2.2em);
-  height: max(32px, 2.2em);
+  width: 2.2em;
+  height: 2.2em;
   font-size: 1.3em;
   font-weight: bold;
 }
@@ -659,7 +669,7 @@ body.layout-block4 #param-overlay .param-done { --c: #5cb85c; }
   overflow: hidden;
   padding: 0 0.3em;
   background: var(--gd);
-  font-size: max(10px, 0.8em);
+  font-size: 0.8em;
   line-height: 1.2;
   color: var(--g);
   white-space: nowrap;
@@ -671,6 +681,7 @@ body.layout-block4 #param-overlay .param-done { --c: #5cb85c; }
   margin: 0 calc(2 * var(--f)) var(--f) 0;
   padding: 0 0.8em;
   min-height: 0;
+  white-space: nowrap;
 }
 #param-overlay .param-slider {
   grid-area: slider;
@@ -685,6 +696,16 @@ body.layout-block4 #param-overlay .param-down { border-radius: var(--rund) 0 0 v
 body.layout-block4 #param-overlay :is(.param-up, .param-standard) { border-radius: 0 var(--rund) var(--rund) 0; }
 /* Knöpfe im Overlay heller als sein Grund, damit sie sich abheben; Schrift in der Gruppenfarbe. */
 body.layout-block4 #param-overlay button { --c: var(--g); background: #3e4249; }
+/* Prototyp ?knopf= (Nachtrag 6): hell (Vorgabe, wie oben) oder gruppe: ◀ ▶ ↺ Standard in der Gruppenfarbe, schwarz. */
+.knopf-gruppe body.layout-block4 #param-overlay :is(.param-step, .param-standard) { --c: #000; background: var(--g); }
+/* Prototyp ?kopf= (Nachtrag 6): farbig (Vorgabe: ✕ rot, ✓ grün, Zeichen schwarz), leise (✕ grau und unauffällig,
+   ✓ in der Gruppenfarbe) oder gruppe (✕ und ✓ wie die übrigen Knöpfe). */
+.kopf-farbig body.layout-block4 #param-overlay .param-cancel { --c: #000; background: #d8443c; }
+.kopf-farbig body.layout-block4 #param-overlay .param-done { --c: #000; background: #5cb85c; }
+.kopf-leise body.layout-block4 #param-overlay .param-cancel { --c: #8a8f96; background: #2a2c30; }
+.kopf-leise body.layout-block4 #param-overlay .param-done { --c: #000; background: var(--g); }
+.kopf-gruppe body.layout-block4 #param-overlay :is(.param-cancel, .param-done) { --c: var(--g); }
+.kopf-gruppe.knopf-gruppe body.layout-block4 #param-overlay :is(.param-cancel, .param-done) { --c: #000; background: var(--g); }
 
 /* Laufschrift (instrumentpanel.js): Passt der Text nicht in seinen Kasten, läuft er nach oben bzw. (ticker-x) nach
    links und zurück. Weg und Dauer setzt instrumentpanel.js. */

@@ -109,7 +109,10 @@ function buildOverlay(overlay) {
   const standard = element("button", "param-standard", "↺ Standard");
   const head = element("div", "param-overlay-head");
   head.append(cancel, title, done);
-  overlay.replaceChildren(head, help, down, field, standard, up, slider);
+  // Ein innerer Rahmen trägt das Raster: Seine Schrift richtet sich nach der Größe des Overlays (Container-Einheiten).
+  const body = element("div", "param-overlay-body");
+  body.append(head, help, down, field, standard, up, slider);
+  overlay.replaceChildren(body);
 
   const close = () => {
     param = null;
