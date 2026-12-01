@@ -1,16 +1,32 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { STRING_PARAMS, paramsFor, paramValue, withParam, limitParam, toPosition, fromPosition, stepParam, formatParam,
+import { STRING_PARAMS, BOWED_PARAMS, paramsFor, paramValue, withParam, limitParam, toPosition, fromPosition, stepParam, formatParam,
   formatNumber, parseParamInput }
   from "../js/instrumentparams.js";
 import { INSTRUMENTS } from "../js/instruments.js";
 
 const byId = id => STRING_PARAMS.find(p => p.id === id);
 
-test("paramsFor: Regler nur für Karplus-Instrumente (K13)", () => {
+test("paramsFor: Regler für Karplus (K13) und Streichmodell (K17), sonst keine", () => {
   assert.equal(paramsFor(INSTRUMENTS.klavier), STRING_PARAMS);
-  assert.deepEqual(paramsFor(INSTRUMENTS.akkordeon), []);
+  assert.equal(paramsFor(INSTRUMENTS.akkordeon), BOWED_PARAMS);
+  assert.deepEqual(paramsFor(INSTRUMENTS.glocke), []);
   assert.deepEqual(paramsFor(undefined), []);
+});
+
+test("Streichmodell: jeder Regler findet seinen Wert, im Bereich, Ids eindeutig (K17)", () => {
+  for (const inst of Object.values(INSTRUMENTS).filter(i => i.synthesis === "bowed")) {
+    for (const p of BOWED_PARAMS) {
+      const v = paramValue(inst, p);
+      assert.ok(v !== null && v >= p.min && v <= p.max, `${inst.name} ${p.id}: ${v}`);
+    }
+  }
+  assert.equal(new Set(BOWED_PARAMS.map(p => p.id)).size, BOWED_PARAMS.length);
+  assert.ok(BOWED_PARAMS.every(p => p && p.help && p.label && p.group));
+  const next = withParam(INSTRUMENTS.akkordeon, BOWED_PARAMS.find(p => p.id === "pole"), 2);
+  assert.equal(next.bowed.pole, 0.95);
+  assert.equal(next.bowed.slope, INSTRUMENTS.akkordeon.bowed.slope);
+  assert.equal(INSTRUMENTS.akkordeon.bowed.pole, 0.6);
 });
 
 test("Jeder Regler findet seinen Wert in allen Karplus-Instrumenten, im Bereich (K13)", () => {

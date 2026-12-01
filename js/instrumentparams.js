@@ -38,9 +38,40 @@ export const STRING_PARAMS = [
     scale: "log", unit: "Hz" }
 ];
 
+// K17: Streichmodell (Waveguide). Pegel, Ausklang und Bass wie beim Saitenmodell; `correction` bleibt fest.
+const shared = id => STRING_PARAMS.find(p => p.id === id);
+export const BOWED_PARAMS = [
+  shared("level"),
+  { id: "bowPosition", help: "Wo der Bogen die Saite streicht, als Anteil ihrer Länge vom Steg. Nahe am Steg klingt es heller und schärfer, weiter weg weicher.", label: "Bogenort", group: "Bogen", path: ["bowed", "position"], min: 0.02, max: 0.5,
+    scale: "lin", unit: "der Saite" },
+  { id: "slope", help: "Wie schnell die Haftung des Bogens bei Geschwindigkeitsunterschied nachlässt. Kleiner = mehr Bogendruck, rauer und kräftiger; größer = leichter, glatter.", label: "Reibung", group: "Bogen", path: ["bowed", "slope"], min: 1, max: 10,
+    scale: "log" },
+  { id: "velocity", help: "Wie schnell der Bogen gezogen wird. Schneller = lauter und obertonreicher.", label: "Bogengeschwindigkeit", group: "Bogen", path: ["bowed", "velocity"], min: 0.05, max: 1,
+    scale: "log" },
+  { id: "pole", help: "Tiefpass am Steg, wirkt bei jeder Reflexion: größer = hohe Teiltöne werden stärker gedämpft, der Klang dunkler.", label: "Stegdämpfung", group: "Saite", path: ["bowed", "pole"], min: 0, max: 0.95,
+    scale: "lin" },
+  { id: "loss", help: "Wie viel der Welle bei jeder Reflexion am Steg erhalten bleibt. Kleiner = die Saite schwingt gedämpfter, der Bogen muss mehr nachliefern.", label: "Verlust je Reflexion", group: "Saite", path: ["bowed", "loss"], min: 0.7, max: 1,
+    scale: "lin", unit: "erhalten" },
+  { id: "bodyLowpass", help: "Tiefpass des Korpus in festen Hz, für alle Töne gleich: darüber wird es leiser.", label: "Korpus-Tiefpass", group: "Korpus", path: ["body", "lowpass"], min: 200, max: 10000,
+    scale: "log", unit: "Hz" },
+  { id: "bodyResonance", help: "Frequenz der Korpusresonanz, für alle Töne gleich. Töne und Obertöne in ihrer Nähe werden hervorgehoben.", label: "Resonanz", group: "Korpus", path: ["body", "resonance"], min: 60, max: 2000,
+    scale: "log", unit: "Hz" },
+  { id: "bodyGain", help: "Wie stark die Korpusresonanz hebt (positiv) oder senkt (negativ).", label: "Resonanz Stärke", group: "Korpus", path: ["body", "gainDb"], min: -12, max: 18,
+    scale: "lin", unit: "dB" },
+  { id: "bodyQ", help: "Güte der Korpusresonanz: größer = schmaler und deutlicher, kleiner = breit und sanft.", label: "Resonanz Güte", group: "Korpus", path: ["body", "q"], min: 0.3, max: 10,
+    scale: "log" },
+  { id: "attackTime", help: "Wie lange der Bogen braucht, bis er seine volle Geschwindigkeit hat. Kurz = harter Einsatz, lang = Ton schwillt an.", label: "Einschwingen", group: "Verlauf", path: ["attackTime"], min: 0.005, max: 1,
+    scale: "log", unit: "s" },
+  shared("releaseTime"),
+  shared("bassBoost"),
+  shared("bassFrom")
+];
+
+const PARAMS_BY_SYNTHESIS = { string: STRING_PARAMS, bowed: BOWED_PARAMS };
+
 // Regler für ein Instrument; leer, wenn es für sein Verfahren noch keine gibt.
 export function paramsFor(instrument) {
-  return instrument?.synthesis === "string" ? STRING_PARAMS : [];
+  return PARAMS_BY_SYNTHESIS[instrument?.synthesis] ?? [];
 }
 
 // Anteil der Reglerstellung, der bei `off` für „aus“ steht (ganz links).
