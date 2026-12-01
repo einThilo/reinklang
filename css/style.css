@@ -437,7 +437,7 @@ body.layout-block4 #btn-pitch-down { grid-area: 5 / 8 / 6 / 9; }
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(max(88px, 7.5em), 1fr));
   align-content: start;
-  gap: var(--fuge, 1px);
+  gap: calc(2 * var(--fuge, 1px));
   padding: var(--fuge, 1px);
   font-size: clamp(11px, 3.4vmin, 18px);
 }
@@ -456,18 +456,18 @@ body.layout-block4 #btn-pitch-down { grid-area: 5 / 8 / 6 / 9; }
   flex-direction: column;
   justify-content: space-between;
   gap: 0.3em;
-  aspect-ratio: 6 / 5;
+  aspect-ratio: 1;
   padding: 0.45em 0.55em;
   text-align: left;
   touch-action: pan-y;
 }
+/* Der Name nimmt die Höhe über dem Wert; passt er nicht, läuft er (Laufschrift, s. u.). */
 #modul-instrument .param-name {
-  font-size: 0.9em;
+  flex: 1;
+  min-height: 0;
+  font-size: 1.05em;
+  font-weight: bold;
   line-height: 1.2;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
   overflow: hidden;
   hyphens: auto;
   -webkit-hyphens: auto;
@@ -478,7 +478,8 @@ body.layout-block4 #btn-pitch-down { grid-area: 5 / 8 / 6 / 9; }
 #modul-instrument .param-group {
   margin: 0.5em 0.4em 0;
   color: #eaa53e;
-  font-size: 0.65em;
+  font-size: 0.8em;
+  font-weight: bold;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   opacity: 0.7;
@@ -548,15 +549,19 @@ body.layout-block4 #modul-instrument .param-reset { border-radius: var(--rund); 
   gap: calc(2 * var(--f));
   margin-bottom: calc(2 * var(--f));
 }
+/* Titel bis zwei Zeilen, länger läuft er (Laufschrift). */
 #param-overlay .param-title {
   flex: 1;
   min-width: 0;
+  max-height: 2.4em;
+  overflow: hidden;
   text-align: center;
   color: #eaa53e;
   font-size: 1.15em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.2;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+  overflow-wrap: anywhere;
 }
 #param-overlay :is(.param-cancel, .param-done) {
   flex: none;
@@ -571,6 +576,7 @@ body.layout-block4 #modul-instrument .param-reset { border-radius: var(--rund); 
   grid-area: help;
   min-height: 0;
   margin-bottom: calc(2 * var(--f));
+  padding-bottom: 0.5em;
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
@@ -583,8 +589,10 @@ body.layout-block4 #modul-instrument .param-reset { border-radius: var(--rund); 
 #param-overlay .param-down { grid-area: down; margin-right: var(--f); }
 #param-overlay .param-up { grid-area: up; margin-left: var(--f); }
 #param-overlay .param-step { font-size: 1.3em; min-height: 0; }
-/* Zahlenfeld wie der Stimmton (W3), in Orange: dunkel-oranger Grund, feiner Rahmen, Zahl fett, Einheit klein. */
+/* Zahlenfeld wie der Stimmton (W3), in Orange: dunkel-oranger Grund, feiner Rahmen, Zahl fett und mittig. Die
+   Einheit steht oben links auf der Rahmenlinie; ihr Grund in der Farbe des Felds spart den Rahmen dort aus. */
 #param-overlay .param-field {
+  position: relative;
   grid-area: field;
   min-width: 0;
   display: flex;
@@ -597,8 +605,9 @@ body.layout-block4 #modul-instrument .param-reset { border-radius: var(--rund); 
   box-shadow: inset 0 0 0 1px #000, inset 0 0 0 3px #eaa53e66;
 }
 #param-overlay .param-input {
-  flex: none;
-  width: 3.6em;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
   border: none;
   outline: none;
   background: transparent;
@@ -606,17 +615,24 @@ body.layout-block4 #modul-instrument .param-reset { border-radius: var(--rund); 
   font: inherit;
   font-size: 1.2em;
   font-weight: bold;
-  text-align: right;
+  text-align: center;
 }
-/* Die Zahl behält ihren Platz, eine lange Einheit wird mit „…“ gekürzt. */
 #param-overlay .param-unit {
-  min-width: 0;
+  position: absolute;
+  top: 1.5px;
+  left: 0.6em;
+  max-width: calc(100% - 1.2em);
+  transform: translateY(-50%);
   overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 0.75em;
-  color: #a07a40;
+  padding: 0 0.3em;
+  background: #2d2416;
+  font-size: max(10px, 0.8em);
+  line-height: 1.2;
+  color: #c08a40;
   white-space: nowrap;
+  pointer-events: none;
 }
+#param-overlay .param-unit[hidden] { display: none; }
 #param-overlay .param-standard {
   grid-area: std;
   margin: 0 calc(2 * var(--f)) var(--f) 0;
@@ -634,6 +650,21 @@ body.layout-block4 #modul-instrument .param-reset { border-radius: var(--rund); 
 body.layout-block4 #param-overlay :is(.param-cancel, .param-done) { border-radius: var(--rund); }
 body.layout-block4 #param-overlay .param-down { border-radius: var(--rund) 0 0 var(--rund); }
 body.layout-block4 #param-overlay :is(.param-up, .param-standard) { border-radius: 0 var(--rund) var(--rund) 0; }
+/* Prototyp ?knopf= (K13): Knöpfe heben sich vom Grund des Overlays ab, heller (Vorgabe) oder mit Rahmen in ihrer
+   Schriftfarbe. */
+.knopf-hell body.layout-block4 #param-overlay button { background: #3e4249; }
+.knopf-rahmen body.layout-block4 #param-overlay button { box-shadow: inset 0 0 0 1px #000, inset 0 0 0 2px var(--c); }
+
+/* Laufschrift (instrumentpanel.js): Passt der Text nicht in seinen Kasten, läuft er nach oben bzw. (ticker-x) nach
+   links und zurück. Weg und Dauer setzt instrumentpanel.js. */
+.ticker-box > span { display: block; }
+.ticker-box.ticker-x > span { display: inline-block; }
+.ticker-box.ticker-running > span { animation: ticker-up var(--ticker-duration) ease-in-out infinite alternate; }
+.ticker-box.ticker-x.ticker-running > span { animation-name: ticker-left; }
+@keyframes ticker-left {
+  0%, 15% { transform: translateX(0); }
+  85%, 100% { transform: translateX(var(--ticker-distance)); }
+}
 
 /* ============================================================
    Startfläche, Häuser-Form und Abweichungsanzeige (früher Prototypen).

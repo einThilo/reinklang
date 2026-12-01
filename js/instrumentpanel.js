@@ -2,9 +2,10 @@
 // Seite. Eine Änderung landet als neues Instrument-Objekt in `state.instrumentEdits` und gilt ab dem nächsten
 // Anschlag, bis zum Neuladen.
 //
-// Kacheln: je Einstellung ein Knopf mit Name und Wert, so viele je Zeile wie passen; Gruppen-Überschriften als
-// schmale Trennzeile; Kachel und Überschrift tragen ihre Gruppe (data-group, Farbe im CSS). Ein Tipp öffnet das
-// Einstell-Overlay über dem Modulfeld, in vier Zeilen: ✕ (Wert vom Öffnen zurück) Name ✓ (schließen); Erklärsatz
+// Kacheln: je Einstellung ein quadratischer Knopf mit Name und Wert, so viele je Zeile wie passen; ein zu langer Name
+// läuft nach oben und zurück. Gruppen-Überschriften als Trennzeile; Kachel und Überschrift tragen ihre Gruppe
+// (data-group, Farbe im CSS). Ein Tipp öffnet das Einstell-Overlay über dem Modulfeld, in vier Zeilen: ✕ (Wert vom
+// Öffnen zurück) Name (bis zwei Zeilen, länger läuft er) ✓ (schließen); Erklärsatz
 // (nimmt die freie Höhe, von Hand scrollbar); ◀ Zahlenfeld Standard ▶; ◀ Schieber ▶ (◀ und ▶ über beide Zeilen,
 // zeigen, wohin sich der Schieber bewegt). Schieber nur dort, weil er sich beim Scrollen verstellt.
 // „Zurücksetzen“ am Ende zweistufig wie ✕ (Z15): erster Tipp rot, zweiter setzt alle Werte zurück, jeder Druck
@@ -37,14 +38,38 @@ function element(tag, className, text) {
   return el;
 }
 
+// Laufschrift: Ein Kasten mit einem <span> darin. Passt der Text nicht hinein, läuft er nach oben (oder mit
+// `sideways` nach links) und zurück, wie die Namen in der Intervall-Liste. Ohne Platz (ausgeblendet) läuft nichts.
+function tickerBox(className, text = "", sideways = false) {
+  const box = element("span", `${className} ticker-box${sideways ? " ticker-x" : ""}`);
+  box.append(element("span", "", text));
+  return box;
+}
+
+function startTicker(box) {
+  const text = box.firstChild;
+  box.classList.remove("ticker-running");
+  const sideways = box.classList.contains("ticker-x");
+  const distance = sideways ? text.offsetWidth - box.clientWidth : text.offsetHeight - box.clientHeight;
+  if (distance <= 1 || box.clientHeight === 0) return;
+  box.style.setProperty("--ticker-distance", `-${distance}px`);
+  box.style.setProperty("--ticker-duration", `${Math.max(3, distance / 12)}s`);
+  box.classList.add("ticker-running");
+}
+
 // Eine Kachel: Name und Wert; ein Tipp öffnet das Overlay.
 function buildTile(param, open) {
   const tile = element("button", "param-tile");
   tile.dataset.group = param.group;
+  const name = tickerBox("param-name", param.label);
   const valueText = element("span", "param-value");
-  tile.append(element("span", "param-name", param.label), valueText);
+  tile.append(name, valueText);
   tile.addEventListener("click", () => open(param));
-  return { tile, update: () => { valueText.textContent = formatParam(param, currentValue(param)); } };
+  return {
+    tile,
+    update: () => { valueText.textContent = formatParam(param, currentValue(param)); },
+    ticker: () => startTicker(name),
+  };
 }
 
 // Das Einstell-Overlay; `show(param)` öffnet es für einen Regler, `update()` zeigt den aktuellen Wert.
@@ -52,16 +77,17 @@ function buildOverlay(overlay) {
   let param = null;
   let before = null;
   const cancel = element("button", "param-cancel", "✕");
-  const title = element("div", "param-title");
+  const title = tickerBox("param-title");
   const done = element("button", "param-done", "✓");
   const help = element("div", "param-help");
   const input = element("input", "param-input");
   input.type = "text";
   input.inputMode = "decimal";
   input.autocomplete = "off";
-  const unit = element("span", "param-unit");
+  // Die Einheit steht auf der oberen Rahmenlinie des Zahlenfelds; ist sie zu lang, läuft sie waagrecht.
+  const unit = tickerBox("param-unit", "", true);
   const field = element("label", "param-field");
-  field.append(input, unit);
+  field.append(unit, input);
   const down = element("button", "param-step param-down", "◀");
   const up = element("button", "param-step param-up", "▶");
   const slider = element("input", "param-slider");
@@ -96,21 +122,27 @@ function buildOverlay(overlay) {
   });
   done.addEventListener("click", close);
 
-  function update() {
+  function update(force = false) {
     if (!param) return;
     const value = currentValue(param);
     if (document.activeElement !== input) input.value = formatNumber(param, value);
-    unit.textContent = value === null ? "" : param.unit ?? "";
+    const unitText = value === null ? "" : param.unit ?? "";
+    if (force || unit.firstChild.textContent !== unitText) {
+      unit.firstChild.textContent = unitText;
+      unit.hidden = unitText === "";
+      startTicker(unit);
+    }
     slider.value = Math.round(toPosition(param, value) * SLIDER_STEPS);
   }
   function show(p) {
     param = p;
     before = currentValue(p);
-    title.textContent = p.label;
+    title.firstChild.textContent = p.label;
     help.textContent = p.help ?? "";
     overlay.hidden = false;
     help.scrollTop = 0;
-    update();
+    update(true);
+    startTicker(title);
   }
   close();
   return { show, update, close };
@@ -168,7 +200,11 @@ export function setupInstrumentPanel({ container, overlay }) {
     }
     container.append(buildReset());
     rows.forEach(r => r.update());
+    rows.forEach(r => r.ticker());
   }
+
+  // Laufschrift der Namen neu messen, sobald sich die Größe ändert, auch beim Einblenden des Moduls.
+  new ResizeObserver(() => rows.forEach(r => r.ticker())).observe(container);
 
   onStateChange(["instrument"], render);
   onStateChange(["instrumentEdits"], () => {
