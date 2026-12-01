@@ -101,7 +101,10 @@ function init() {
     button: document.getElementById("modul"),
     label: document.getElementById("modul-name")
   });
-  setupInstrumentPanel({ container: document.getElementById("modul-instrument"), variant: options.regler ?? "schieber" });
+  setupInstrumentPanel({
+    container: document.getElementById("modul-instrument"),
+    overlay: document.getElementById("param-overlay")
+  });
   const sustain = setupSustain(synth, mainKeyboard);
   setupComputerKeyboard(mainKeyboard, synth, audioEngine, sustain);
   setupPitch();

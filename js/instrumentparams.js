@@ -95,16 +95,29 @@ export function stepParam(param, value, direction) {
   return next === null ? param.min : next;
 }
 
-// Anzeige mit drei gültigen Stellen und deutschem Komma, z. B. „12,0 s“; „aus“ bei null.
-export function formatParam(param, value) {
+// Zahl mit drei gültigen Stellen und deutschem Komma in der Anzeige-Einheit, z. B. „12,0“; „aus“ bei null.
+export function formatNumber(param, value) {
   if (value === null || value === undefined) return "aus";
   const shown = value * (param.factor ?? 1);
-  let text;
-  if (param.integer) text = String(Math.round(shown));
-  else if (shown === 0) text = "0";
-  else {
-    const digits = Math.max(0, 2 - Math.floor(Math.log10(Math.abs(shown))));
-    text = shown.toFixed(Math.min(digits, 4)).replace(".", ",");
-  }
+  if (param.integer) return String(Math.round(shown));
+  if (shown === 0) return "0";
+  const digits = Math.max(0, 2 - Math.floor(Math.log10(Math.abs(shown))));
+  return shown.toFixed(Math.min(digits, 4)).replace(".", ",");
+}
+
+// Anzeige mit Einheit, z. B. „12,0 s“; „aus“ bei null.
+export function formatParam(param, value) {
+  if (value === null || value === undefined) return "aus";
+  const text = formatNumber(param, value);
   return param.unit ? `${text} ${param.unit}` : text;
+}
+
+// Eingetippter Text in der Anzeige-Einheit (Komma oder Punkt) → Wert, auf den Bereich begrenzt. Leer oder „aus“
+// ergibt null, wenn der Regler „aus“ kennt. Ohne lesbare Zahl `undefined`: dann bleibt der bisherige Wert.
+export function parseParamInput(param, text) {
+  const t = String(text).trim().toLowerCase().replace(",", ".");
+  if (param.off && (t === "" || t === "aus")) return null;
+  const number = Number.parseFloat(t);
+  if (!Number.isFinite(number)) return undefined;
+  return limitParam(param, number / (param.factor ?? 1));
 }

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { STRING_PARAMS, paramsFor, paramValue, withParam, limitParam, toPosition, fromPosition, stepParam, formatParam }
+import { STRING_PARAMS, paramsFor, paramValue, withParam, limitParam, toPosition, fromPosition, stepParam, formatParam,
+  formatNumber, parseParamInput }
   from "../js/instrumentparams.js";
 import { INSTRUMENTS } from "../js/instruments.js";
 
@@ -71,4 +72,16 @@ test("formatParam: drei gültige Stellen, Komma, Einheit, „aus“ (K13)", () =
   assert.equal(formatParam(byId("holdDb"), null), "aus");
   assert.equal(formatParam(byId("holdDb"), -12), "-12,0 dB");
   assert.equal(formatParam(byId("bassFrom"), 300), "300 Hz");
+});
+
+test("parseParamInput: Anzeige-Einheit, Komma, begrenzt, „aus“, sonst undefined (K13)", () => {
+  assert.equal(parseParamInput(byId("contactLow"), "2,5"), 0.0025);
+  assert.equal(parseParamInput(byId("level"), " 1.5 "), 1.5);
+  assert.equal(parseParamInput(byId("level"), "9"), 2);
+  assert.equal(parseParamInput(byId("passes"), "2,6"), 3);
+  assert.equal(parseParamInput(byId("holdDb"), "aus"), null);
+  assert.equal(parseParamInput(byId("holdDb"), ""), null);
+  assert.equal(parseParamInput(byId("level"), ""), undefined);
+  assert.equal(parseParamInput(byId("level"), "abc"), undefined);
+  assert.equal(formatNumber(byId("contactLow"), 0.0033), "3,30");
 });
