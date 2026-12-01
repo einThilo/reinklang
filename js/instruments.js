@@ -103,19 +103,25 @@ export const INSTRUMENTS = {
     ]
   },
 
-  // Saitenmodell (Worklet): `brightness` 0 … 1, `decayKeyframes` Abklingzeit des Grundtons auf −60 dB je Frequenz,
-  // `excite` die Anregung: Rauschstoß (`harmonics` Grenze des Tiefpasses als Vielfaches der Grundfrequenz, kleiner =
-  // weicher) oder Hammer (`contactKeyframes` Kontaktzeit in Sekunden je Frequenz), `position` Anschlagort als Anteil
-  // der Saite, `amplitude` Effektivwert. `holdDb`: Der Grundton klingt bis zu diesem Pegel ab, dann friert der Ton
-  // als Wellenform ein, bis man loslässt. `onsetTime`: eine neue Stimme wird so lange eingeblendet. `releaseTime`:
-  // Abklingzeit nach dem Loslassen.
+  // Saitenmodell (Worklet, K13): `s` Tiefpass in der Schleife 0 … 0,5 (größer = dunkler), `minDecay` Grenze für `s`
+  // bei hohen Tönen (Mindestabklingzeit des Grundtons als Anteil von `decay`, 0 = keine), `decay` Abklingzeit des
+  // Grundtons auf −60 dB als Frequenzliste (logarithmisch gleitend). `excite` die Anregung: Buckel der Breite `contact`
+  // (Sekunden, Frequenzliste, höchstens `maxWidth` Schwingungsdauern) und Rauschen, gemischt mit `noise` 0 … 1; darauf
+  // `passes` Tiefpässe mit der Grenze `harmonics` × Grundfrequenz; `position` Anschlagort als Anteil der Saite,
+  // `amplitude` Effektivwert. `bass` Bassgewichtung: `boost` Faktor bei 65 Hz (1 = aus), `from` ab diesem Grundton.
+  // `holdDb`: Der Grundton klingt bis zu diesem Pegel ab, dann friert der Ton als Wellenform ein, bis man loslässt
+  // (fehlt = nicht halten). `onsetTime`: eine neue Stimme wird so lange eingeblendet. `releaseTime`: Abklingzeit
+  // nach dem Loslassen.
   klavier: {
     name: "Klavier (Karplus)",
     synthesis: "string",
     level: 1,
-    brightness: 0.5,
-    decayKeyframes: { 100: 12, 1000: 7, 3000: 4 },
-    excite: { contactKeyframes: { 65: 0.003, 260: 0.0012, 1000: 0.0004, 4000: 0.00012 }, position: 0.12, amplitude: 0.5 },
+    s: 0.25,
+    minDecay: 1,
+    decay: { 65: 15, 4000: 4.4 },
+    excite: { contact: { 65: 0.0033, 4000: 0.00015 }, maxWidth: 0.5, noise: 0, harmonics: 8, passes: 0, position: 0.12,
+      amplitude: 0.5 },
+    bass: { boost: 3, from: 300 },
     holdDb: -12,
     onsetTime: 0.008,
     releaseTime: 0.4
@@ -124,20 +130,28 @@ export const INSTRUMENTS = {
     name: "E-Piano (Karplus)",
     synthesis: "string",
     level: 1,
-    brightness: 0.5,
-    decayKeyframes: { 100: 12, 1000: 7, 3000: 4 },
-    excite: { harmonics: 3, position: 0.12, amplitude: 0.5 },
+    s: 0.25,
+    minDecay: 1,
+    decay: { 65: 15, 4000: 4.4 },
+    excite: { contact: { 65: 0.0033, 4000: 0.00015 }, maxWidth: 0.5, noise: 1, harmonics: 3, passes: 2, position: 0.12,
+      amplitude: 0.5 },
+    bass: { boost: 3, from: 300 },
     holdDb: -12,
+    onsetTime: 0,
     releaseTime: 0.4
   },
   harfe: {
     name: "Harfe (Karplus)",
     synthesis: "string",
     level: 1,
-    brightness: 0.45,
-    decayKeyframes: { 100: 12, 1000: 6, 3000: 3 },
-    excite: { harmonics: 4, position: 0.3, amplitude: 0.5 },
+    s: 0.275,
+    minDecay: 1,
+    decay: { 65: 15, 4000: 3.4 },
+    excite: { contact: { 65: 0.0033, 4000: 0.00015 }, maxWidth: 0.5, noise: 1, harmonics: 4, passes: 2, position: 0.3,
+      amplitude: 0.5 },
+    bass: { boost: 3, from: 300 },
     holdDb: -12,
+    onsetTime: 0,
     releaseTime: 1.5
   },
 

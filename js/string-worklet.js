@@ -92,17 +92,26 @@ export function partialFrequency(d, n, sampleRate) {
 }
 
 // Schleife einer gezupften Saite: Grundton genau `freq`. `t60`: Abklingzeit des Grundtons auf −60 dB.
-// `brightness` 0 … 1 (1 = hell): Tiefpass s = 0,5 · (1 − brightness). Hohe Töne laufen öfter um; dämpfte der Tiefpass
-// den Grundton dort stärker als `t60` erlaubt, wird er schwächer (sonst verklänge der Ton in Bruchteilen einer Sekunde).
-export function designString(freq, sampleRate, { brightness = 0.5, t60 = 3 } = {}) {
+// `s` 0 … 0,5: Tiefpass in der Schleife (0 = keiner, 0,5 = stärkster); er dämpft je Umlauf die hohen Teiltöne stärker.
+// `minDecay` k: Hohe Töne laufen öfter um; `s` wird höchstens so groß, dass der Grundton nicht schneller als in
+// k · `t60` abklingt (1 = genau `t60`, 0 = keine Grenze; sonst verklänge der Ton dort in Bruchteilen einer Sekunde).
+export function designString(freq, sampleRate, { s: wanted = 0.25, t60 = 3, minDecay = 1 } = {}) {
   const w = 2 * Math.PI * freq / sampleRate;
   const loss = Math.pow(10, -3 / (freq * t60));
-  // |H|² = 1 − 2 s (1 − s)(1 − cos w) darf nicht unter (loss / MAX_LOOP_GAIN)² fallen.
-  const limit = (1 - (loss / MAX_LOOP_GAIN) ** 2) / (2 * (1 - Math.cos(w)));
-  const s = Math.max(0, Math.min(0.5 * (1 - brightness), limit < 0.25 ? (1 - Math.sqrt(Math.max(0, 1 - 4 * limit))) / 2 : 0.5));
+  const lossLimit = minDecay > 0 ? Math.pow(10, -3 / (freq * minDecay * t60)) : 0;
+  // |H|² = 1 − 2 s (1 − s)(1 − cos w) darf nicht unter (lossLimit / MAX_LOOP_GAIN)² fallen.
+  const limit = (1 - (lossLimit / MAX_LOOP_GAIN) ** 2) / (2 * (1 - Math.cos(w)));
+  const s = Math.max(0, Math.min(wanted, 0.5, limit < 0.25 ? (1 - Math.sqrt(Math.max(0, 1 - 4 * limit))) / 2 : 0.5));
   const design = { ...splitDelay(sampleRate / freq, lowpassDelay(s, w), w), s, freq };
   design.g = Math.min(MAX_LOOP_GAIN, loss / lowpassMagnitude(s, w));
   return design;
+}
+
+// Tatsächliche Abklingzeit des Grundtons auf −60 dB; kürzer als gewünscht, wenn `minDecay` < 1 die Schleife lässt.
+export function fundamentalDecay(design, sampleRate) {
+  const w = 2 * Math.PI * design.freq / sampleRate;
+  const perPeriod = design.g * lowpassMagnitude(design.s, w);
+  return perPeriod < 1 ? -3 / (design.freq * Math.log10(perPeriod)) : Infinity;
 }
 
 // Schleifenverstärkung für eine andere Abklingzeit (Ausklang nach dem Loslassen).
@@ -271,33 +280,41 @@ export class StringBank {
     }
   }
 
-  // Rauschstoß über eine Schwingungsdauer, zweimal tiefpassgefiltert mit der Grenze `harmonics` × Grundfrequenz (darüber
-  // fallen die Teiltöne etwa mit 1/n² ab wie bei einer gezupften Saite), mit einem Kammfilter für den Zupfort
-  // (`position`, Anteil der Saite) und auf den Effektivwert `amplitude` gebracht, damit jede Tonhöhe gleich laut
-  // beginnt. Er wird zum Inhalt der Schleife addiert, ein erneuter Anschlag klingt weiter.
-  // K7.5 Hammer: Mit `contact` (Kontaktzeit in Sekunden) ist der Stoß statt Rauschen ein glatter Buckel (Hann-Fenster)
-  // dieser Breite, höchstens eine halbe Schwingungsdauer. Je breiter, desto weicher; jeder Anschlag klingt gleich.
-  excite(v, { harmonics = 8, position = 0.2, amplitude = 0.5, seed = 1, contact = 0 }) {
+  // Anregung (K13): ein glatter Buckel (Hann-Fenster) der Breite `contact` (Sekunden, höchstens `maxWidth` ×
+  // Schwingungsdauer) und Rauschen über eine Schwingungsdauer, beide auf denselben Effektivwert gebracht und mit dem
+  // Rauschanteil `noise` (0 … 1) gemischt. Darauf `passes`-mal ein einpoliger Tiefpass mit der Grenze `harmonics` ×
+  // Grundfrequenz (2 Durchgänge: darüber fallen die Teiltöne etwa mit 1/n² ab wie bei einer gezupften Saite). Dann
+  // ein Kammfilter für den Anschlagort (`position`, Anteil der Saite) und der Effektivwert `amplitude`, damit jede
+  // Tonhöhe gleich laut beginnt. Sie wird zum Inhalt der Schleife addiert, ein erneuter Anschlag klingt weiter.
+  // Ohne `noise` und `passes` wie in K7.5: mit `contact` nur Buckel ohne Tiefpass (Hammer), sonst Rauschstoß.
+  excite(v, { harmonics = 8, position = 0.2, amplitude = 0.5, seed = 1, contact = 0, maxWidth = 0.5,
+    noise: mix = contact > 0 ? 0 : 1, passes = contact > 0 ? 0 : 2 }) {
     const len = v.N;
     const noise = v.buf2;
-    if (contact > 0) {
-      const width = Math.max(2, Math.min(Math.round(contact * this.sampleRate), Math.floor(len / 2)));
-      for (let i = 0; i < len; i++) noise[i] = i < width ? 0.5 - 0.5 * Math.cos(2 * Math.PI * i / width) : 0;
-    } else {
-      let state = seed >>> 0 || 1;
-      for (let i = 0; i < len; i++) {
-        state = (state * 1664525 + 1013904223) >>> 0;
-        noise[i] = state / 2147483648 - 1;
-      }
-      // Einpolig, im Kreis über die Schwingungsdauer: der erste Durchgang wärmt das Filter an.
-      const cutoff = Math.min(harmonics * this.sampleRate / len, 0.45 * this.sampleRate);
-      const p = Math.exp(-2 * Math.PI * cutoff / this.sampleRate);
-      for (let pass = 0; pass < 2; pass++) {
-        let lp = 0;
-        for (let i = 0; i < 2 * len; i++) {
-          lp = (1 - p) * noise[i % len] + p * lp;
-          if (i >= len) noise[i - len] = lp;
-        }
+    const rms = (from) => {
+      let e = 0;
+      for (let i = 0; i < len; i++) e += noise[from + i] * noise[from + i];
+      return Math.sqrt(e / len);
+    };
+    // Buckel hinter der Schwingungsdauer, Rauschen davor; gemischt nach vorn.
+    const width = Math.max(2, Math.min(Math.round(contact * this.sampleRate), Math.floor(len * maxWidth)));
+    for (let i = 0; i < len; i++) noise[len + i] = i < width ? 0.5 - 0.5 * Math.cos(2 * Math.PI * i / width) : 0;
+    let state = seed >>> 0 || 1;
+    for (let i = 0; i < len; i++) {
+      state = (state * 1664525 + 1013904223) >>> 0;
+      noise[i] = state / 2147483648 - 1;
+    }
+    const bump = mix < 1 ? (1 - mix) / (rms(len) || 1) : 0;
+    const rand = mix > 0 ? mix / (rms(0) || 1) : 0;
+    for (let i = 0; i < len; i++) noise[i] = bump * noise[len + i] + rand * noise[i];
+    // Einpolig, im Kreis über die Schwingungsdauer: der erste Durchgang wärmt das Filter an.
+    const cutoff = Math.min(harmonics * this.sampleRate / len, 0.45 * this.sampleRate);
+    const p = Math.exp(-2 * Math.PI * cutoff / this.sampleRate);
+    for (let pass = 0; pass < passes; pass++) {
+      let lp = 0;
+      for (let i = 0; i < 2 * len; i++) {
+        lp = (1 - p) * noise[i % len] + p * lp;
+        if (i >= len) noise[i - len] = lp;
       }
     }
     let mean = 0;

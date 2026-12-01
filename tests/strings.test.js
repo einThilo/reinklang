@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { StringBank, designString, designBowed, bowReleaseLoss, partialFrequency, loopGain, MAX_VOICES } from "../js/string-worklet.js";
+import { StringBank, designString, designBowed, bowReleaseLoss, partialFrequency, loopGain, fundamentalDecay, MAX_VOICES }
+  from "../js/string-worklet.js";
 import { INSTRUMENTS } from "../js/instruments.js";
 
 globalThis.window ??= {};
-const { bodyCoefficients, exciteFor } = await import("../js/audio.js");
+const { bodyCoefficients, exciteFor, interpolateLogKeyframes } = await import("../js/audio.js");
 
 const SR = 48000;
 const FLAT = { b0: 1, b1: 0, b2: 0, a1: 0, a2: 0 };
@@ -42,17 +43,17 @@ function pluck(bank, id, freq, options = {}) {
 
 test("designString: Grundton genau, auch hoch; Teiltöne harmonisch (K7.5)", () => {
   for (const freq of [41.2, 110, 440, 1318.5, 3520]) {
-    const d = designString(freq, SR, { brightness: 0.5 });
+    const d = designString(freq, SR, { s: 0.25 });
     assert.ok(Math.abs(cents(partialFrequency(d, 1, SR), freq)) < 0.01, `${freq} Hz`);
   }
-  const d = designString(261.6, SR, { brightness: 0.6 });
+  const d = designString(261.6, SR, { s: 0.2 });
   assert.ok(Math.abs(cents(partialFrequency(d, 8, SR) / partialFrequency(d, 1, SR), 8)) < 1);
 });
 
 test("designString: auch hohe Töne erreichen ihre Abklingzeit (Schleifentiefpass nicht stärker als erlaubt) (K7.5)", () => {
   for (const freq of [261.6, 1046.5, 2093, 4186]) {
     const t60 = 4;
-    const d = designString(freq, SR, { brightness: 0.6, t60 });
+    const d = designString(freq, SR, { s: 0.2, t60 });
     const w = 2 * Math.PI * freq / SR;
     const perPass = d.g * Math.hypot((1 - d.s) + d.s * Math.cos(w), d.s * Math.sin(w));
     const seconds = -3 / (freq * Math.log10(perPass));
@@ -107,7 +108,7 @@ test("Saiten- und Streichinstrumente: Pegel je Ton wie bei den übrigen, Spitze 
       const bank = new StringBank(SR);
       if (inst.synthesis === "string") {
         bank.handle({ type: "on", id: 1, kind: "pluck", shelf: FLAT, level: inst.level, excite: { ...exciteFor(inst.excite, freq), seed: 3 },
-          design: designString(freq, SR, { brightness: inst.brightness, t60: 3 }) });
+          design: designString(freq, SR, { s: inst.s, minDecay: inst.minDecay, t60: 3 }) });
       } else {
         bank.handle({ type: "on", id: 1, kind: "bow", shelf: FLAT, level: inst.level, design: designBowed(freq, SR, inst.bowed),
           bow: { slope: inst.bowed.slope, velocity: inst.bowed.velocity, attack: inst.attackTime } });
@@ -156,7 +157,7 @@ test("StringBank: sind alle Stimmen belegt, wird die älteste ausklingende erset
 // K7.5 Halten: Nach `hold.after` Samples spielt die Stimme eine Periode als Wellenform weiter.
 function holdPluck(bank, freq, after) {
   bank.handle({ type: "on", id: 1, kind: "pluck", shelf: FLAT, level: 1, hold: { after },
-    design: designString(freq, SR, { brightness: 0.5, t60: 2 }),
+    design: designString(freq, SR, { s: 0.25, t60: 2 }),
     excite: { contact: 0.001, position: 0.12, amplitude: 0.5 } });
 }
 const rmsOf = (x, a, b) => Math.sqrt(x.subarray(a * SR, b * SR).reduce((s, v) => s + v * v, 0) / ((b - a) * SR));
@@ -187,7 +188,7 @@ test("Halten: der Ton friert nach `after` ein und bleibt auf der Tonhöhe; ohne 
   assert.ok(Math.abs(rmsOf(x, 0.4, 0.4 + fiveP) / rmsOf(x, 0.4 - fiveP, 0.4) - 1) < 0.03);
   assert.ok(click(x, 0.39, 0.42) < 1.2 * click(x, 0.3, 0.38));
   const free = new StringBank(SR);
-  free.handle({ type: "on", id: 1, kind: "pluck", shelf: FLAT, level: 1, design: designString(220, SR, { brightness: 0.5, t60: 2 }),
+  free.handle({ type: "on", id: 1, kind: "pluck", shelf: FLAT, level: 1, design: designString(220, SR, { s: 0.25, t60: 2 }),
     excite: { contact: 0.001, position: 0.12, amplitude: 0.5 } });
   const y = render(free, 3);
   assert.ok(rmsOf(y, 2.5, 3) < 0.5 * rmsOf(y, 1, 1.5));
@@ -200,7 +201,7 @@ test("Halten: mehrfaches Umstimmen fügt keine Höhen hinzu, Loslassen knackt ni
     const before = render(bank, 0.5);
     const other = freq * 2 ** (15 / 1200);
     for (let k = 0; k < 10; k++) {
-      bank.handle({ type: "tune", id: 1, design: designString(k % 2 ? freq : other, SR, { brightness: 0.5, t60: 2 }) });
+      bank.handle({ type: "tune", id: 1, design: designString(k % 2 ? freq : other, SR, { s: 0.25, t60: 2 }) });
       render(bank, 0.05);
     }
     const after = render(bank, 0.5);
@@ -256,7 +257,7 @@ test("Hammer: jeder Anschlag gleich, dunkler als ein Rauschstoß, gleicher Effek
 test("Loslassen und Neu-Anschlag ändern die Schleifenverstärkung gleitend, ohne wiederkehrenden Sprung (K7.5)", () => {
   for (const freq of [65.4, 130.8, 261.6]) {
     const bank = new StringBank(SR);
-    const design = designString(freq, SR, { brightness: 0.5, t60: 10 });
+    const design = designString(freq, SR, { s: 0.25, t60: 10 });
     bank.handle({ type: "on", id: 1, kind: "pluck", shelf: FLAT, level: 1, design,
       excite: { contact: 0.002, position: 0.12, amplitude: 0.5 } });
     const before = render(bank, 0.5);
@@ -285,3 +286,87 @@ test("Streichmodell: Loslassen hebt den Bogen ab, tiefe und mittlere Töne kling
   }
 });
 
+
+// K13: Inhalt der Schleife nach dem Anschlag (eine Schwingungsdauer) und seine Helligkeit.
+function excited(excite, freq = 220) {
+  const bank = new StringBank(SR);
+  bank.handle({ type: "on", id: 1, kind: "pluck", design: designString(freq, SR), shelf: FLAT, level: 1, excite });
+  const v = bank.find(1);
+  return Array.from({ length: v.N }, (_, i) => v.buf[(v.w - v.N + i) & 8191]);
+}
+const brightOf = x => Math.sqrt(x.reduce((e, v, i) => e + (v - x[(i + x.length - 1) % x.length]) ** 2, 0) /
+  x.reduce((e, v) => e + v * v, 0));
+
+test("Anregung: Hammer und Rauschstoß sind Eckpunkte der neuen Form, genau wie vorher (K13)", () => {
+  const hammer = { contact: 0.0015, position: 0.12, amplitude: 0.5, seed: 1 };
+  assert.deepEqual(excited({ ...hammer, noise: 0, passes: 0, harmonics: 3, maxWidth: 0.5 }), excited(hammer));
+  const burst = { harmonics: 4, position: 0.3, amplitude: 0.5, seed: 5 };
+  const a = excited({ ...burst, contact: 0.003, noise: 1, passes: 2 });
+  const b = excited(burst);
+  assert.ok(a.every((v, i) => Math.abs(v - b[i]) < 1e-6));
+});
+
+test("Anregung: Rauschanteil, Steilheit, Tiefpass und Höchstbreite wirken stufenlos (K13)", () => {
+  const base = { contact: 0.0015, position: 0.12, amplitude: 0.5, seed: 1, noise: 0, passes: 0, harmonics: 4 };
+  const mixes = [0, 0.3, 0.7, 1].map(noise => brightOf(excited({ ...base, noise })));
+  for (let i = 1; i < mixes.length; i++) assert.ok(mixes[i] > mixes[i - 1], `Rauschanteil: ${mixes}`);
+  const passes = [0, 1, 2, 4].map(p => brightOf(excited({ ...base, noise: 1, passes: p })));
+  for (let i = 1; i < passes.length; i++) assert.ok(passes[i] < passes[i - 1], `Steilheit: ${passes}`);
+  assert.ok(brightOf(excited({ ...base, noise: 1, passes: 2, harmonics: 2 })) <
+    brightOf(excited({ ...base, noise: 1, passes: 2, harmonics: 16 })));
+  // Lange Kontaktzeit: erst eine größere Höchstbreite lässt den Buckel breiter und damit dunkler werden.
+  const wide = { ...base, contact: 0.01 };
+  assert.ok(brightOf(excited({ ...wide, maxWidth: 1 })) < brightOf(excited({ ...wide, maxWidth: 0.25 })));
+  for (const noise of [0, 0.5, 1]) {
+    const x = excited({ ...base, noise, passes: 2 });
+    assert.ok(Math.abs(Math.sqrt(x.reduce((e, v) => e + v * v, 0) / x.length) - 0.5) < 1e-6);
+  }
+});
+
+test("designString: Mindestabklingzeit begrenzt den Schleifen-Tiefpass bei hohen Tönen (K13)", () => {
+  const freq = 3000;
+  const t60 = 4;
+  const full = designString(freq, SR, { s: 0.5, t60, minDecay: 1 });
+  assert.ok(full.s < 0.5);
+  assert.ok(Math.abs(fundamentalDecay(full, SR) - t60) < 0.05);
+  const free = designString(freq, SR, { s: 0.5, t60, minDecay: 0 });
+  assert.equal(free.s, 0.5);
+  assert.ok(fundamentalDecay(free, SR) < 0.5 * t60);
+  const half = designString(freq, SR, { s: 0.5, t60, minDecay: 0.5 });
+  assert.ok(half.s > full.s && half.s < 0.5);
+  assert.ok(Math.abs(fundamentalDecay(half, SR) - 0.5 * t60) < 0.05);
+  // Tief greift die Grenze nicht.
+  assert.equal(designString(110, SR, { s: 0.5, t60, minDecay: 1 }).s, 0.5);
+});
+
+test("Karplus-Instrumente: Abklingzeit und Kontaktzeit mit zwei Punkten ähnlich wie vorher (K13)", () => {
+  const near = (a, b) => Math.abs(Math.log(a / b)) < Math.log(1.35);
+  const old = {
+    klavier: { 100: 12, 1000: 7, 3000: 4 },
+    harfe: { 100: 12, 1000: 6, 3000: 3 }
+  };
+  const lin = (f, k) => {
+    const fs = Object.keys(k).map(Number);
+    if (f <= fs[0]) return k[fs[0]];
+    if (f >= fs.at(-1)) return k[fs.at(-1)];
+    const i = fs.findIndex(x => x >= f) - 1;
+    return k[fs[i]] + (k[fs[i + 1]] - k[fs[i]]) * (f - fs[i]) / (fs[i + 1] - fs[i]);
+  };
+  for (const [key, keyframes] of Object.entries(old)) {
+    for (const f of [65, 130, 260, 520, 1000, 2000, 3000]) {
+      assert.ok(near(interpolateLogKeyframes(f, INSTRUMENTS[key].decay), lin(f, keyframes)), `${key} ${f} Hz`);
+    }
+  }
+  const contact = { 65: 0.003, 260: 0.0012, 1000: 0.0004, 4000: 0.00012 };
+  for (const f of [65, 130, 260, 520, 1000, 2000, 4000]) {
+    assert.ok(near(interpolateLogKeyframes(f, INSTRUMENTS.klavier.excite.contact), lin(f, contact)), `Kontakt ${f} Hz`);
+  }
+});
+
+test("interpolateLogKeyframes: gleitet logarithmisch, außen der äußere Wert (K13)", () => {
+  const k = { 100: 10, 400: 2.5 };
+  assert.ok(Math.abs(interpolateLogKeyframes(200, k) - 5) < 1e-9);
+  assert.equal(interpolateLogKeyframes(50, k), 10);
+  assert.equal(interpolateLogKeyframes(1000, k), 2.5);
+  assert.equal(exciteFor({ contact: k, noise: 0.5 }, 200).contact, interpolateLogKeyframes(200, k));
+});

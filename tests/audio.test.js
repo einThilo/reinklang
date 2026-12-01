@@ -47,7 +47,7 @@ class FakeAudioContext {
 globalThis.window = { AudioContext: FakeAudioContext };
 
 const { AudioEngine, harmonicAmplitudes, preferPlayback, wavePeak, applyBass, bassShelf, lowShelfCoefficients,
-  biquadMagnitude, bodyCoefficients, interpolateKeyframes, exciteSpectrum } = await import("../js/audio.js");
+  biquadMagnitude, bodyCoefficients, interpolateKeyframes, interpolateLogKeyframes, exciteSpectrum } = await import("../js/audio.js");
 const { INSTRUMENTS } = await import("../js/instruments.js");
 
 test("preferPlayback: setzt die Audio-Sitzung auf playback, wo es sie gibt (Z13)", () => {
@@ -469,14 +469,14 @@ test("FM: Startzeit erst nach dem Anlegen der Knoten, Modulationsstärke bei kur
 test("Saitenmodell mit Haltepegel: Anschlag schickt Haltezeitpunkt, Loslassen die Ausklangzeit (K7.5)", () => {
   const engine = makeEngine("harfe");
   engine.instruments = { ...INSTRUMENTS, test: { ...INSTRUMENTS.harfe, holdDb: -12, onsetTime: 0.008,
-    excite: { contactKeyframes: { 100: 0.002, 1000: 0.0004 }, position: 0.12, amplitude: 0.5 } } };
+    excite: { contact: { 100: 0.002, 1000: 0.0004 }, position: 0.12, amplitude: 0.5 } } };
   engine.setInstrument("test");
   engine.noteOn(60, 261.6);
   const on = engine.stringQueue.at(-1);
-  const t60 = interpolateKeyframes(261.6, INSTRUMENTS.harfe.decayKeyframes);
-  assert.equal(on.hold.after, Math.round(t60 * 12 / 60 * 48000));
+  const t60 = interpolateLogKeyframes(261.6, INSTRUMENTS.harfe.decay);
+  assert.ok(Math.abs(on.hold.after - t60 * 12 / 60 * 48000) < 2);
   assert.equal(on.onset, Math.round(0.008 * 48000));
-  assert.ok(Math.abs(on.excite.contact - interpolateKeyframes(261.6, { 100: 0.002, 1000: 0.0004 })) < 1e-12);
+  assert.ok(Math.abs(on.excite.contact - interpolateLogKeyframes(261.6, { 100: 0.002, 1000: 0.0004 })) < 1e-12);
   engine.retuneAllVoices(() => 270);
   assert.equal(engine.stringQueue.at(-1).design.freq, 270);
   engine.noteOff(60);
@@ -486,6 +486,23 @@ test("Saitenmodell mit Haltepegel: Anschlag schickt Haltezeitpunkt, Loslassen di
   engine.setInstrument("ohneHalten");
   engine.noteOn(62, 293.7);
   assert.equal(engine.stringQueue.at(-1).hold, undefined);
+});
+
+test("bassShelf: Stärke 1 schaltet aus, „ab Grundton“ verschiebt die Grenze (K13)", () => {
+  assert.deepEqual(bassShelf(65, 48000, undefined, { boost: 1, from: 300 }), { gainDb: 0, makeup: 1 });
+  assert.equal(bassShelf(400, 48000).gainDb, 0);
+  assert.ok(bassShelf(400, 48000, undefined, { boost: 3, from: 600 }).gainDb < 0);
+  assert.ok(bassShelf(65, 48000, undefined, { boost: 6, from: 300 }).gainDb < bassShelf(65, 48000).gainDb);
+});
+
+test("exciteSpectrum: Mischung liegt zwischen Buckel und Rauschen, Durchgänge machen dunkler (K13)", () => {
+  const f = 220;
+  const hammer = { contact: 0.0015, noise: 0, passes: 0 };
+  const tilt = s => s(10) / s(1);
+  const mixed = tilt(exciteSpectrum({ ...hammer, noise: 0.5 }, f));
+  assert.ok(mixed > tilt(exciteSpectrum(hammer, f)) && mixed < tilt(exciteSpectrum({ ...hammer, noise: 1 }, f)));
+  assert.ok(tilt(exciteSpectrum({ ...hammer, noise: 1, passes: 4, harmonics: 4 }, f)) <
+    tilt(exciteSpectrum({ ...hammer, noise: 1, passes: 1, harmonics: 4 }, f)));
 });
 
 test("exciteSpectrum: Hammer als Hann-Stoß, flach bei kleinen x, Nullstelle bei x = 2 (K7.5)", () => {

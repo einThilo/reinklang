@@ -1,5 +1,5 @@
 import { INSTRUMENTS } from "./instruments.js";
-import { designString, designBowed, loopGain, bowReleaseLoss } from "./string-worklet.js";
+import { designString, designBowed, loopGain, bowReleaseLoss, fundamentalDecay } from "./string-worklet.js";
 
 const STRING_WORKLET_URL = new URL("./string-worklet.js", import.meta.url);
 const WORKLET_KINDS = { string: "pluck", bowed: "bow" };
@@ -27,16 +27,19 @@ export function wavePeak(amplitudes, samples = 1024) {
 // dort aber den meisten Spielraum. Bei Tönen unter 300 Hz werden Teiltöne unter 200 Hz geschwächt (linear mit der
 // Frequenz) und Teiltöne von 300 bis 2000 Hz verstärkt, bis Faktor BASS_MAX_BOOST bei 65 Hz Grundfrequenz; zwischen
 // 200 und 300 Hz stufenlos. Danach wird die Welle auf ihre bisherige Spitze gebracht. Das Ohr ergänzt den Grundton.
-const BASS_LOW = 200;
+// K13: Beim Saitenmodell je Instrument einstellbar: `boost` (Faktor bei 65 Hz) und `from` (ab diesem Grundton);
+// die untere Grenze wandert mit `from` (zwei Drittel davon).
 const BASS_FROM = 300;
 const BASS_UNTIL = 2000;
 const BASS_MAX_BOOST = 3;
+export const BASS_DEFAULT = { boost: BASS_MAX_BOOST, from: BASS_FROM };
 
-function bassWeight(freq, baseFreq) {
-  const boost = Math.min(BASS_MAX_BOOST,
-    1 + (BASS_MAX_BOOST - 1) * Math.log2(BASS_FROM / baseFreq) / Math.log2(BASS_FROM / 65));
-  if (freq < BASS_LOW) return freq / BASS_LOW;
-  if (freq < BASS_FROM) return 1 + (boost - 1) * (freq - BASS_LOW) / (BASS_FROM - BASS_LOW);
+function bassWeight(freq, baseFreq, { boost: maxBoost = BASS_MAX_BOOST, from = BASS_FROM } = {}) {
+  const low = from * 2 / 3;
+  const boost = Math.max(1, Math.min(maxBoost,
+    1 + (maxBoost - 1) * Math.log2(from / baseFreq) / Math.log2(from / 65)));
+  if (freq < low) return freq / low;
+  if (freq < from) return 1 + (boost - 1) * (freq - low) / (from - low);
   if (freq <= BASS_UNTIL) return boost;
   return 1;
 }
@@ -56,9 +59,9 @@ export function applyBass(amplitudes, baseFreq) {
 // (Stärke je Teilton k), sonst 1/k. Das Saitenmodell gibt das Spektrum seines Rauschstoßes an.
 const SHELF_FREQ = 250;
 
-export function bassShelf(baseFreq, sampleRate, spectrum = k => 1 / k) {
-  if (baseFreq >= BASS_FROM) return { gainDb: 0, makeup: 1 };
-  const ratio = bassWeight(baseFreq, baseFreq) / bassWeight(BASS_FROM, baseFreq);
+export function bassShelf(baseFreq, sampleRate, spectrum = k => 1 / k, bass = BASS_DEFAULT) {
+  if (baseFreq >= bass.from || bass.boost <= 1) return { gainDb: 0, makeup: 1 };
+  const ratio = bassWeight(baseFreq, baseFreq, bass) / bassWeight(bass.from, baseFreq, bass);
   const gainDb = 20 * Math.log10(ratio);
   const c = lowShelfCoefficients(SHELF_FREQ, gainDb, sampleRate);
   let before = 0;
@@ -221,25 +224,52 @@ function anchorGain(voice, current, t) {
   }
 }
 
-// K7.5 Anregung des Saitenmodells für eine Frequenz: `contactKeyframes` (Hammer) wird zur Kontaktzeit `contact`.
-export function exciteFor(excite, freq) {
-  const { contactKeyframes, ...rest } = excite;
-  return contactKeyframes ? { ...rest, contact: interpolateKeyframes(freq, contactKeyframes) } : rest;
+// K13: Wert einer Frequenzliste, zwischen den Punkten gleitend auf logarithmischer Skala (Frequenz und Wert), außerhalb
+// der äußere Wert. Für Werte, die über die Tonhöhe auf das Vielfache wachsen oder schrumpfen (Abklingzeit, Kontaktzeit).
+export function interpolateLogKeyframes(freq, keyframes) {
+  const freqs = Object.keys(keyframes).map(Number).sort((a, b) => a - b);
+  if (freqs.length === 0) return 0;
+  if (freq <= freqs[0]) return keyframes[freqs[0]];
+  if (freq >= freqs.at(-1)) return keyframes[freqs.at(-1)];
+  const i = freqs.findIndex(f => f >= freq) - 1;
+  const [low, high] = [freqs[i], freqs[i + 1]];
+  const ratio = Math.log(freq / low) / Math.log(high / low);
+  const [a, b] = [keyframes[low], keyframes[high]];
+  if (a <= 0 || b <= 0) return a + (b - a) * ratio;
+  return a * Math.pow(b / a, ratio);
 }
 
-// Stärke je Teilton k der Anregung, für den Bassausgleich: Rauschstoß nach dem zweifachen Tiefpass (Grenze
-// `harmonics`), Hammer als Hann-Stoß der Breite T (höchstens eine halbe Schwingungsdauer): |sinc(x) / (1 − x²)|, x = k·f·T.
-export function exciteSpectrum(excite, freq) {
-  if (excite.contact > 0) {
-    const T = Math.min(excite.contact, 0.5 / freq);
-    return k => {
-      const x = k * freq * T;
-      if (Math.abs(x - 1) < 1e-6) return 0.5;
-      return Math.abs(Math.sin(Math.PI * x) / (Math.PI * x) / (1 - x * x));
-    };
-  }
+// Anregung des Saitenmodells für eine Frequenz: eine Kontaktzeit als Frequenzliste wird zur Zahl (K13).
+export function exciteFor(excite, freq) {
+  const { contact, ...rest } = excite;
+  if (contact && typeof contact === "object") return { ...rest, contact: interpolateLogKeyframes(freq, contact) };
+  return contact === undefined ? rest : { ...rest, contact };
+}
+
+// Stärke je Teilton k der Anregung, für den Bassausgleich. Buckel (Hann-Stoß der Breite T, höchstens `maxWidth`
+// Schwingungsdauern): |sinc(x) / (1 − x²)|, x = k·f·T. Rauschen: flach. Gemischt wie im Worklet (beide auf denselben
+// Effektivwert), dann der Tiefpass, je Durchgang etwa 1 / √(1 + (k / harmonics)²). Der Kammfilter fehlt.
+// Ohne `noise` und `passes` wie im Worklet: Hammer bei `contact`, sonst Rauschstoß mit zwei Durchgängen.
+export function exciteSpectrum(excite, freq, sampleRate = 48000) {
+  const contact = excite.contact ?? 0;
+  const mix = excite.noise ?? (contact > 0 ? 0 : 1);
+  const passes = excite.passes ?? (contact > 0 ? 0 : 2);
   const h = excite.harmonics ?? 8;
-  return k => 1 / (1 + (k / h) ** 2);
+  const T = Math.max(2 / sampleRate, Math.min(contact, (excite.maxWidth ?? 0.5) / freq));
+  const bump = k => {
+    const x = k * freq * T;
+    if (Math.abs(x - 1) < 1e-6) return 0.5;
+    return Math.abs(Math.sin(Math.PI * x) / (Math.PI * x) / (1 - x * x));
+  };
+  const lowpass = k => Math.pow(1 + (k / h) ** 2, -passes / 2);
+  if (mix <= 0) return k => bump(k) * lowpass(k);
+  if (mix >= 1) return lowpass;
+  const count = Math.max(1, Math.floor(sampleRate / 2 / freq));
+  let energy = 0;
+  for (let k = 1; k <= count; k++) energy += bump(k) ** 2;
+  const b = (1 - mix) / Math.sqrt(energy);
+  const n = mix / Math.sqrt(count);
+  return k => Math.hypot(b * bump(k), n) * lowpass(k);
 }
 
 // Plätze je Taste (K6): die Haltestimme und eine zusätzliche Spielstimme.
@@ -329,8 +359,9 @@ export class AudioEngine {
     if (design) return design;
     const sr = this.ctx.sampleRate;
     design = instrument.synthesis === "bowed" ? designBowed(freq, sr, instrument.bowed) : designString(freq, sr, {
-      brightness: instrument.brightness,
-      t60: interpolateKeyframes(freq, instrument.decayKeyframes)
+      s: instrument.s,
+      minDecay: instrument.minDecay,
+      t60: interpolateLogKeyframes(freq, instrument.decay)
     });
     this.designs.set(key, design);
     return design;
@@ -340,7 +371,8 @@ export class AudioEngine {
   startWorkletVoice(voice, instrument, freq) {
     const sr = this.ctx.sampleRate;
     const excite = instrument.excite && exciteFor(instrument.excite, freq);
-    const shelf = excite ? bassShelf(freq, sr, exciteSpectrum(excite, freq)) : bassShelf(freq, sr);
+    const shelf = excite ? bassShelf(freq, sr, exciteSpectrum(excite, freq, sr), instrument.bass ?? BASS_DEFAULT)
+      : bassShelf(freq, sr);
     const msg = {
       type: "on", id: voice.id, kind: WORKLET_KINDS[instrument.synthesis],
       design: this.stringDesign(instrument, freq),
@@ -354,7 +386,7 @@ export class AudioEngine {
       msg.excite = { ...excite, seed: voice.id * 7919 };
       // Halten: Der Grundton klingt mit seiner Abklingzeit bis `holdDb` ab, dann friert der Ton als Wellenform ein.
       if (instrument.holdDb) {
-        const t60 = interpolateKeyframes(freq, instrument.decayKeyframes);
+        const t60 = fundamentalDecay(msg.design, sr);
         msg.hold = { after: Math.round(t60 * -instrument.holdDb / 60 * sr) };
       }
       if (instrument.onsetTime) msg.onset = Math.round(instrument.onsetTime * sr);
