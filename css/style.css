@@ -430,37 +430,18 @@ body.layout-block4 #btn-pitch-down { grid-area: 5 / 8 / 6 / 9; }
 }
 /* Der Button „Modul“ ist kein Auswahlfeld, daher ohne ▾; der Name hat so mehr Platz. */
 #modul { cursor: pointer; }
-/* K13: Regler des Instruments. Liste je Zeile ▼ Name/Wert ▲ (Tipp auf Name/Wert öffnet das Overlay), Gruppen-
-   Überschriften klein, „Zurücksetzen“ unten (grau wie ✕, nach dem ersten Tipp rot). Knöpfe färben über --c
-   (Design-Abschnitt: color: var(--c)). */
-#modul-instrument .modul-row {
-  margin: var(--fuge, 1px);
-  padding: 0.25em;
-  border-radius: var(--rund, 3px);
-  background: #222428;
-  box-shadow: inset 0 0 0 1px #000;
-  color: #ccc;
-  font-size: clamp(11px, 3vmin, 16px);
+/* K13: Regler des Instruments als Kacheln (Name, Wert), so viele je Zeile wie passen; Gruppen-Überschriften als
+   schmale Trennzeile über die volle Breite; „Zurücksetzen“ unten (grau wie ✕, nach dem ersten Tipp rot). Knöpfe färben
+   über --c (Design-Abschnitt: color: var(--c)). */
+#modul-instrument {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(88px, 7.5em), 1fr));
+  align-content: start;
+  gap: var(--fuge, 1px);
+  padding: var(--fuge, 1px);
+  font-size: clamp(11px, 3.4vmin, 18px);
 }
-#modul-instrument .param-row { display: flex; align-items: center; gap: 0.4em; }
-#modul-instrument .param-tap {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.5em;
-  cursor: pointer;
-}
-#modul-instrument .param-tap small {
-  color: #eaa53e;
-  opacity: 0.85;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-:is(#modul-instrument, #param-overlay) :is(.param-value, .param-input) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+#modul-instrument > :is(.param-group, .param-reset, .param-none) { grid-column: 1 / -1; }
 :is(#modul-instrument, #param-overlay) button {
   --c: #eaa53e;
   color: var(--c);
@@ -470,37 +451,63 @@ body.layout-block4 #btn-pitch-down { grid-area: 5 / 8 / 6 / 9; }
   font: inherit;
   touch-action: manipulation;
 }
-:is(#modul-instrument, #param-overlay) .param-step {
-  flex: none;
-  width: max(30px, 2.2em);
-  height: max(30px, 2.2em);
+#modul-instrument .param-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.3em;
+  min-height: 4.2em;
+  padding: 0.45em 0.55em;
+  text-align: left;
+  background: #222428;
+  box-shadow: inset 0 0 0 1px #000;
+  touch-action: pan-y;
 }
+#modul-instrument .param-name {
+  font-size: 0.9em;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+  overflow-wrap: anywhere;
+}
+:is(#modul-instrument, #param-overlay) :is(.param-value, .param-input) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+#modul-instrument .param-value { color: #ddd; font-size: 0.85em; overflow: hidden; text-overflow: ellipsis; }
 #modul-instrument .param-group {
-  margin: 0.6em calc(var(--fuge, 1px) + 0.7em) 0.1em;
+  margin: 0.5em 0.4em 0;
   color: #eaa53e;
-  font-size: clamp(9px, 2.4vmin, 13px);
+  font-size: 0.65em;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   opacity: 0.7;
 }
 #modul-instrument .param-reset {
   --c: #9aa0a6;
-  display: block;
-  width: calc(100% - 2 * var(--fuge, 1px));
-  margin: 0.6em var(--fuge, 1px) var(--fuge, 1px);
-  min-height: 30px;
-  font-size: clamp(11px, 3vmin, 16px);
+  margin-top: 0.6em;
+  min-height: 2.4em;
+  background: #222428;
+  box-shadow: inset 0 0 0 1px #000;
 }
 #modul-instrument .param-reset.armed { --c: #d8443c; font-weight: bold; }
 #modul-instrument .param-none { color: #888; padding: 0.6em 0.8em; }
 
-/* K13: Einstell-Overlay über dem Modulfeld, unter Anpass- und Einfüge-Feld (z-index 5). */
+/* K13: Einstell-Overlay über dem Modulfeld, unter Anpass- und Einfüge-Feld (z-index 5). Vier Zeilen: ✕ Name ✓;
+   Erklärsatz (zwei Zeilen, Laufschrift); ▼ Zahlenfeld Standard ▲; ▼ Schieber ▲ (▼ und ▲ über beide Zeilen). */
 #param-overlay {
   grid-area: 1 / 5 / 6 / 9;
   z-index: 4;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: max(36px, 2.6em) 1fr auto max(36px, 2.6em);
+  grid-template-rows: auto auto 1fr 1fr;
+  grid-template-areas:
+    "head head   head   head"
+    "help help   help   help"
+    "down field  std    up"
+    "down slider slider up";
   gap: 0.4em;
   margin: var(--fuge, 1px);
   padding: max(6px, 1.6vmin);
@@ -514,42 +521,55 @@ body.layout-block4 #btn-pitch-down { grid-area: 5 / 8 / 6 / 9; }
   overflow: hidden;
 }
 #param-overlay[hidden], #app:not([data-modul="instrument"]) #param-overlay { display: none; }
-#param-overlay .param-overlay-head, #param-overlay .param-overlay-line {
-  display: flex;
-  align-items: center;
-  gap: 0.5em;
-}
+#param-overlay .param-overlay-head { grid-area: head; display: flex; align-items: center; gap: 0.5em; }
 #param-overlay .param-title {
   flex: 1;
   min-width: 0;
   text-align: center;
   color: #eaa53e;
+  font-size: 1.15em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 #param-overlay :is(.param-cancel, .param-done) {
   flex: none;
-  width: max(30px, 2.2em);
-  height: max(30px, 2.2em);
+  width: max(32px, 2.2em);
+  height: max(32px, 2.2em);
+  font-size: 1.3em;
+  font-weight: bold;
 }
-#param-overlay :is(.param-cancel, .param-done) { font-size: 1.3em; font-weight: bold; }
 #param-overlay .param-cancel { --c: #d8443c; }
 #param-overlay .param-done { --c: #5cb85c; }
+#param-overlay .param-help {
+  grid-area: help;
+  height: 2.6em;
+  overflow: hidden;
+  font-size: 0.8em;
+  line-height: 1.3;
+  color: #aaa;
+}
+#param-overlay .param-help > span { display: block; }
+#param-overlay .param-help.ticker-running > span {
+  animation: ticker-up var(--ticker-duration) ease-in-out infinite alternate;
+}
+#param-overlay .param-down { grid-area: down; }
+#param-overlay .param-up { grid-area: up; }
+#param-overlay .param-step { font-size: 1.3em; min-height: 0; }
 #param-overlay .param-field {
-  flex: 1;
+  grid-area: field;
   min-width: 0;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: center;
   gap: 0.3em;
-  padding: 0.2em 0.4em;
+  padding: 0 0.4em;
   border-radius: var(--rund, 3px);
   box-shadow: inset 0 0 0 1px #eaa53e;
   background: #26282c;
 }
 #param-overlay .param-input {
-  width: 5em;
+  width: 4.5em;
   min-width: 0;
   border: none;
   outline: none;
@@ -560,14 +580,15 @@ body.layout-block4 #btn-pitch-down { grid-area: 5 / 8 / 6 / 9; }
   text-align: right;
 }
 #param-overlay .param-unit { font-size: 0.8em; color: #aaa; white-space: nowrap; }
+#param-overlay .param-standard { grid-area: std; padding: 0 0.8em; min-height: 0; }
 #param-overlay .param-slider {
-  display: block;
+  grid-area: slider;
+  align-self: center;
   width: 100%;
   margin: 0;
   accent-color: #eaa53e;
   touch-action: none;
 }
-#param-overlay .param-standard { align-self: center; min-height: 30px; padding: 0 1.2em; }
 
 /* ============================================================
    Startfläche, Häuser-Form und Abweichungsanzeige (früher Prototypen).

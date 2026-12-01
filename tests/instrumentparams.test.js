@@ -85,3 +85,7 @@ test("parseParamInput: Anzeige-Einheit, Komma, begrenzt, „aus“, sonst undefi
   assert.equal(parseParamInput(byId("level"), "abc"), undefined);
   assert.equal(formatNumber(byId("contactLow"), 0.0033), "3,30");
 });
+
+test("Jeder Regler hat einen Erklärsatz (K13)", () => {
+  for (const p of STRING_PARAMS) assert.ok(p.help && p.help.length > 20, p.id);
+});

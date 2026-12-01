@@ -1,40 +1,40 @@
 // K13: Regler je Instrument. Eine Tabelle je Verfahren beschreibt, welche Werte eines Instruments einstellbar sind;
 // die Funktionen hier rechnen nur (lesen, setzen, begrenzen, Reglerstellung) und kennen weder Seite noch `state.js`.
 //
-// Ein Regler: `id`, `label`, `group` (Überschrift), `path` (Weg im Instrument-Objekt), `min`/`max`, `scale` "lin" oder
+// Ein Regler: `id`, `help` (Erklärsatz, vorläufig), `label`, `group` (Überschrift), `path` (Weg im Instrument-Objekt), `min`/`max`, `scale` "lin" oder
 // "log", `integer`, `unit` und `factor` für die Anzeige (z. B. Sekunden als ms), `off` (ganz links: Wert null, „aus“).
 
 export const STRING_PARAMS = [
-  { id: "level", label: "Pegel", group: "Allgemein", path: ["level"], min: 0, max: 2, scale: "lin" },
-  { id: "decayLow", label: "Abklingzeit tief (65 Hz)", group: "Schleife", path: ["decay", "65"], min: 0.2, max: 60,
+  { id: "level", help: "Gesamtlautstärke des Instruments, wirkt auf alle Töne gleich.", label: "Pegel", group: "Allgemein", path: ["level"], min: 0, max: 2, scale: "lin" },
+  { id: "decayLow", help: "Wie lange ein tiefer Ton (65 Hz) braucht, bis sein Grundton um 60 dB leiser ist. Zu höheren Tönen gleitet der Wert zur Abklingzeit hoch.", label: "Abklingzeit tief (65 Hz)", group: "Schleife", path: ["decay", "65"], min: 0.2, max: 60,
     scale: "log", unit: "s" },
-  { id: "decayHigh", label: "Abklingzeit hoch (4000 Hz)", group: "Schleife", path: ["decay", "4000"], min: 0.2, max: 60,
+  { id: "decayHigh", help: "Wie lange ein hoher Ton (4000 Hz) braucht, bis sein Grundton um 60 dB leiser ist. Zu tieferen Tönen gleitet der Wert zur Abklingzeit tief.", label: "Abklingzeit hoch (4000 Hz)", group: "Schleife", path: ["decay", "4000"], min: 0.2, max: 60,
     scale: "log", unit: "s" },
-  { id: "s", label: "Schleifen-Tiefpass s", group: "Schleife", path: ["s"], min: 0, max: 0.5, scale: "lin" },
-  { id: "minDecay", label: "Mindestabklingzeit des Grundtons", group: "Schleife", path: ["minDecay"], min: 0, max: 1,
+  { id: "s", help: "Tiefpass in der Saitenschleife, wirkt bei jedem Umlauf: hohe Teiltöne klingen schneller ab als der Grundton. 0 = hell und metallisch, 0,5 = dumpf.", label: "Schleifen-Tiefpass s", group: "Schleife", path: ["s"], min: 0, max: 0.5, scale: "lin" },
+  { id: "minDecay", help: "Hohe Töne laufen öfter durch die Schleife; der Schleifen-Tiefpass wird dort begrenzt, damit der Grundton mindestens so lange klingt. 1 = volle Abklingzeit, 0 = keine Grenze.", label: "Mindestabklingzeit des Grundtons", group: "Schleife", path: ["minDecay"], min: 0, max: 1,
     scale: "lin", unit: "× Abklingzeit" },
-  { id: "contactLow", label: "Kontaktzeit tief (65 Hz)", group: "Anregung", path: ["excite", "contact", "65"],
+  { id: "contactLow", help: "Wie lange der Hammer bei tiefen Tönen (65 Hz) die Saite berührt. Länger = weicherer, dumpferer Anschlag. Wirkt, soweit der Rauschanteil unter 1 ist.", label: "Kontaktzeit tief (65 Hz)", group: "Anregung", path: ["excite", "contact", "65"],
     min: 0.00002, max: 0.01, scale: "log", unit: "ms", factor: 1000 },
-  { id: "contactHigh", label: "Kontaktzeit hoch (4000 Hz)", group: "Anregung", path: ["excite", "contact", "4000"],
+  { id: "contactHigh", help: "Wie lange der Hammer bei hohen Tönen (4000 Hz) die Saite berührt. Länger = weicherer, dumpferer Anschlag. Wirkt, soweit der Rauschanteil unter 1 ist.", label: "Kontaktzeit hoch (4000 Hz)", group: "Anregung", path: ["excite", "contact", "4000"],
     min: 0.00002, max: 0.01, scale: "log", unit: "ms", factor: 1000 },
-  { id: "maxWidth", label: "Höchstbreite des Buckels", group: "Anregung", path: ["excite", "maxWidth"], min: 0.05, max: 1,
+  { id: "maxWidth", help: "Der Hammer-Buckel ist höchstens so breit wie dieser Anteil einer Schwingung; das begrenzt die Kontaktzeit bei hohen Tönen.", label: "Höchstbreite des Buckels", group: "Anregung", path: ["excite", "maxWidth"], min: 0.05, max: 1,
     scale: "lin", unit: "Schwingungsdauer" },
-  { id: "noise", label: "Rauschanteil", group: "Anregung", path: ["excite", "noise"], min: 0, max: 1, scale: "lin" },
-  { id: "harmonics", label: "Anregungs-Tiefpass", group: "Anregung", path: ["excite", "harmonics"], min: 1, max: 64,
+  { id: "noise", help: "Mischung der Anregung: 0 = glatter Hammer-Buckel, 1 = Rauschstoß wie beim Zupfen. Jeder Rauschstoß klingt etwas anders.", label: "Rauschanteil", group: "Anregung", path: ["excite", "noise"], min: 0, max: 1, scale: "lin" },
+  { id: "harmonics", help: "Grenze des Tiefpasses, der die Anregung formt, als Vielfaches des Grundtons. Kleiner = weicherer Anschlag. Wirkt nur mit Steilheit über 0.", label: "Anregungs-Tiefpass", group: "Anregung", path: ["excite", "harmonics"], min: 1, max: 64,
     scale: "log", unit: "× Grundton" },
-  { id: "passes", label: "Steilheit", group: "Anregung", path: ["excite", "passes"], min: 0, max: 4, scale: "lin",
+  { id: "passes", help: "Wie oft der Anregungs-Tiefpass angewendet wird: 0 = gar nicht, mehr = Obertöne über der Grenze fallen steiler ab.", label: "Steilheit", group: "Anregung", path: ["excite", "passes"], min: 0, max: 4, scale: "lin",
     integer: true, unit: "Durchgänge" },
-  { id: "position", label: "Anschlagort", group: "Anregung", path: ["excite", "position"], min: 0.01, max: 0.5,
+  { id: "position", help: "Wo die Saite angeschlagen wird, als Anteil ihrer Länge. Teiltöne mit einem Knoten an dieser Stelle fehlen; nahe am Ende klingt es heller.", label: "Anschlagort", group: "Anregung", path: ["excite", "position"], min: 0.01, max: 0.5,
     scale: "lin", unit: "der Saite" },
-  { id: "holdDb", label: "Halten ab", group: "Verlauf", path: ["holdDb"], min: -60, max: 0, scale: "lin", unit: "dB",
+  { id: "holdDb", help: "Ist der Grundton um so viel leiser geworden, friert der Ton ein und klingt gleichbleibend weiter, bis man loslässt. Ganz links: aus, der Ton klingt ganz aus.", label: "Halten ab", group: "Verlauf", path: ["holdDb"], min: -60, max: 0, scale: "lin", unit: "dB",
     off: true },
-  { id: "onsetTime", label: "Weicher Einsatz", group: "Verlauf", path: ["onsetTime"], min: 0, max: 0.05, scale: "lin",
+  { id: "onsetTime", help: "Ein neuer Ton wird über diese Zeit eingeblendet; macht den Anschlag weicher.", label: "Weicher Einsatz", group: "Verlauf", path: ["onsetTime"], min: 0, max: 0.05, scale: "lin",
     unit: "ms", factor: 1000 },
-  { id: "releaseTime", label: "Ausklang", group: "Verlauf", path: ["releaseTime"], min: 0.02, max: 5, scale: "log",
+  { id: "releaseTime", help: "Wie schnell der Ton nach dem Loslassen um 60 dB leiser wird.", label: "Ausklang", group: "Verlauf", path: ["releaseTime"], min: 0.02, max: 5, scale: "log",
     unit: "s" },
-  { id: "bassBoost", label: "Bassgewichtung Stärke", group: "Bass", path: ["bass", "boost"], min: 1, max: 6, scale: "lin",
+  { id: "bassBoost", help: "Für Handylautsprecher: Bei tiefen Tönen wird der Bass gesenkt und der Bereich darüber angehoben, das Ohr ergänzt den Grundton. Faktor bei 65 Hz, 1 = aus.", label: "Bassgewichtung Stärke", group: "Bass", path: ["bass", "boost"], min: 1, max: 6, scale: "lin",
     unit: "× (1 = aus)" },
-  { id: "bassFrom", label: "Bassgewichtung ab Grundton", group: "Bass", path: ["bass", "from"], min: 100, max: 600,
+  { id: "bassFrom", help: "Unterhalb dieses Grundtons wirkt die Bassgewichtung, je tiefer, desto stärker.", label: "Bassgewichtung ab Grundton", group: "Bass", path: ["bass", "from"], min: 100, max: 600,
     scale: "log", unit: "Hz" }
 ];
 

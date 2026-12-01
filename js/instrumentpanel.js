@@ -2,10 +2,12 @@
 // Seite. Eine Änderung landet als neues Instrument-Objekt in `state.instrumentEdits` und gilt ab dem nächsten
 // Anschlag, bis zum Neuladen.
 //
-// Liste: je Zeile ▼ Name Wert ▲. Ein Tipp auf Name oder Wert öffnet das Einstell-Overlay über dem Modulfeld: ✕ (Wert
-// vom Öffnen zurück), Name, ✓ (schließen); ▼ Zahlenfeld ▲; Schieber; „Standard“ (nur dieser Wert). Schieber nur
-// dort, weil er sich in der scrollbaren Liste beim Scrollen verstellt. „Zurücksetzen“ am Ende der Liste zweistufig
-// wie ✕ (Z15): erster Tipp rot, zweiter setzt alle Werte zurück, jeder Druck woanders macht ihn wieder grau.
+// Kacheln: je Einstellung ein Knopf mit Name und Wert, so viele je Zeile wie passen; Gruppen-Überschriften als
+// schmale Trennzeile. Ein Tipp öffnet das Einstell-Overlay über dem Modulfeld, in vier Zeilen: ✕ (Wert vom Öffnen
+// zurück) Name ✓ (schließen); Erklärsatz (zwei Zeilen, länger läuft er nach oben und zurück); ▼ Zahlenfeld Standard
+// ▲; ▼ Schieber ▲ (▼ und ▲ über beide Zeilen). Schieber nur dort, weil er sich beim Scrollen verstellt.
+// „Zurücksetzen“ am Ende zweistufig wie ✕ (Z15): erster Tipp rot, zweiter setzt alle Werte zurück, jeder Druck
+// woanders macht ihn wieder grau.
 import { state, setState, onStateChange } from "./state.js";
 import { INSTRUMENTS } from "./instruments.js";
 import { paramsFor, paramValue, withParam, toPosition, fromPosition, stepParam, formatParam, formatNumber,
@@ -34,21 +36,24 @@ function element(tag, className, text) {
   return el;
 }
 
-function stepButton(param, direction) {
-  const button = element("button", "param-step", direction > 0 ? "▲" : "▼");
-  addRepeatOnHold(button, () => setValue(param, stepParam(param, currentValue(param), direction)));
-  return button;
+// Eine Kachel: Name und Wert; ein Tipp öffnet das Overlay.
+function buildTile(param, open) {
+  const tile = element("button", "param-tile");
+  const valueText = element("span", "param-value");
+  tile.append(element("span", "param-name", param.label), valueText);
+  tile.addEventListener("click", () => open(param));
+  return { tile, update: () => { valueText.textContent = formatParam(param, currentValue(param)); } };
 }
 
-// Eine Zeile der Liste: ▼, Name und Wert (Tipp öffnet das Overlay), ▲.
-function buildRow(param, open) {
-  const row = element("div", "modul-row param-row");
-  const tap = element("div", "param-tap");
-  const valueText = element("span", "param-value");
-  tap.append(element("small", "", param.label), valueText);
-  tap.addEventListener("click", () => open(param));
-  row.append(stepButton(param, -1), tap, stepButton(param, 1));
-  return { row, update: () => { valueText.textContent = formatParam(param, currentValue(param)); } };
+// Erklärsatz: Passt er nicht in seine Höhe, läuft er nach oben und zurück (wie in der Intervall-Liste).
+function startTicker(box) {
+  const text = box.firstChild;
+  box.classList.remove("ticker-running");
+  const distance = text.offsetHeight - box.clientHeight;
+  if (distance <= 1) return;
+  box.style.setProperty("--ticker-distance", `-${distance}px`);
+  box.style.setProperty("--ticker-duration", `${Math.max(4, distance / 8)}s`);
+  box.classList.add("ticker-running");
 }
 
 // Das Einstell-Overlay; `show(param)` öffnet es für einen Regler, `update()` zeigt den aktuellen Wert.
@@ -58,6 +63,9 @@ function buildOverlay(overlay) {
   const cancel = element("button", "param-cancel", "✕");
   const title = element("div", "param-title");
   const done = element("button", "param-done", "✓");
+  const help = element("div", "param-help");
+  const helpText = element("span");
+  help.append(helpText);
   const input = element("input", "param-input");
   input.type = "text";
   input.inputMode = "decimal";
@@ -65,8 +73,8 @@ function buildOverlay(overlay) {
   const unit = element("span", "param-unit");
   const field = element("label", "param-field");
   field.append(input, unit);
-  const down = element("button", "param-step", "▼");
-  const up = element("button", "param-step", "▲");
+  const down = element("button", "param-step param-down", "▼");
+  const up = element("button", "param-step param-up", "▲");
   const slider = element("input", "param-slider");
   slider.type = "range";
   slider.min = 0;
@@ -75,9 +83,7 @@ function buildOverlay(overlay) {
   const standard = element("button", "param-standard", "Standard");
   const head = element("div", "param-overlay-head");
   head.append(cancel, title, done);
-  const line = element("div", "param-overlay-line");
-  line.append(down, field, up);
-  overlay.replaceChildren(head, line, slider, standard);
+  overlay.replaceChildren(head, help, down, field, standard, up, slider);
 
   const close = () => {
     param = null;
@@ -112,8 +118,10 @@ function buildOverlay(overlay) {
     param = p;
     before = currentValue(p);
     title.textContent = p.label;
+    helpText.textContent = p.help ?? "";
     overlay.hidden = false;
     update();
+    startTicker(help);
   }
   close();
   return { show, update, close };
@@ -154,7 +162,7 @@ export function setupInstrumentPanel({ container, overlay }) {
     const params = paramsFor(currentInstrument());
     rows = [];
     if (params.length === 0) {
-      container.append(element("div", "modul-row param-none", "Noch keine Regler für dieses Verfahren"));
+      container.append(element("div", "param-none", "Noch keine Regler für dieses Verfahren"));
       return;
     }
     let group = null;
@@ -163,8 +171,8 @@ export function setupInstrumentPanel({ container, overlay }) {
         group = param.group;
         container.append(element("div", "param-group", group));
       }
-      const r = buildRow(param, editor.show);
-      container.append(r.row);
+      const r = buildTile(param, editor.show);
+      container.append(r.tile);
       rows.push(r);
     }
     container.append(buildReset());
