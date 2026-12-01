@@ -3,9 +3,10 @@
 // Anschlag, bis zum Neuladen.
 //
 // Kacheln: je Einstellung ein Knopf mit Name und Wert, so viele je Zeile wie passen; Gruppen-Überschriften als
-// schmale Trennzeile. Ein Tipp öffnet das Einstell-Overlay über dem Modulfeld, in vier Zeilen: ✕ (Wert vom Öffnen
-// zurück) Name ✓ (schließen); Erklärsatz (zwei Zeilen, länger läuft er nach oben und zurück); ▼ Zahlenfeld Standard
-// ▲; ▼ Schieber ▲ (▼ und ▲ über beide Zeilen). Schieber nur dort, weil er sich beim Scrollen verstellt.
+// schmale Trennzeile; Kachel und Überschrift tragen ihre Gruppe (data-group, Farbe im CSS). Ein Tipp öffnet das
+// Einstell-Overlay über dem Modulfeld, in vier Zeilen: ✕ (Wert vom Öffnen zurück) Name ✓ (schließen); Erklärsatz
+// (nimmt die freie Höhe, von Hand scrollbar); ◀ Zahlenfeld Standard ▶; ◀ Schieber ▶ (◀ und ▶ über beide Zeilen,
+// zeigen, wohin sich der Schieber bewegt). Schieber nur dort, weil er sich beim Scrollen verstellt.
 // „Zurücksetzen“ am Ende zweistufig wie ✕ (Z15): erster Tipp rot, zweiter setzt alle Werte zurück, jeder Druck
 // woanders macht ihn wieder grau.
 import { state, setState, onStateChange } from "./state.js";
@@ -39,21 +40,11 @@ function element(tag, className, text) {
 // Eine Kachel: Name und Wert; ein Tipp öffnet das Overlay.
 function buildTile(param, open) {
   const tile = element("button", "param-tile");
+  tile.dataset.group = param.group;
   const valueText = element("span", "param-value");
   tile.append(element("span", "param-name", param.label), valueText);
   tile.addEventListener("click", () => open(param));
   return { tile, update: () => { valueText.textContent = formatParam(param, currentValue(param)); } };
-}
-
-// Erklärsatz: Passt er nicht in seine Höhe, läuft er nach oben und zurück (wie in der Intervall-Liste).
-function startTicker(box) {
-  const text = box.firstChild;
-  box.classList.remove("ticker-running");
-  const distance = text.offsetHeight - box.clientHeight;
-  if (distance <= 1) return;
-  box.style.setProperty("--ticker-distance", `-${distance}px`);
-  box.style.setProperty("--ticker-duration", `${Math.max(4, distance / 8)}s`);
-  box.classList.add("ticker-running");
 }
 
 // Das Einstell-Overlay; `show(param)` öffnet es für einen Regler, `update()` zeigt den aktuellen Wert.
@@ -64,8 +55,6 @@ function buildOverlay(overlay) {
   const title = element("div", "param-title");
   const done = element("button", "param-done", "✓");
   const help = element("div", "param-help");
-  const helpText = element("span");
-  help.append(helpText);
   const input = element("input", "param-input");
   input.type = "text";
   input.inputMode = "decimal";
@@ -73,8 +62,8 @@ function buildOverlay(overlay) {
   const unit = element("span", "param-unit");
   const field = element("label", "param-field");
   field.append(input, unit);
-  const down = element("button", "param-step param-down", "▼");
-  const up = element("button", "param-step param-up", "▲");
+  const down = element("button", "param-step param-down", "◀");
+  const up = element("button", "param-step param-up", "▶");
   const slider = element("input", "param-slider");
   slider.type = "range";
   slider.min = 0;
@@ -118,10 +107,10 @@ function buildOverlay(overlay) {
     param = p;
     before = currentValue(p);
     title.textContent = p.label;
-    helpText.textContent = p.help ?? "";
+    help.textContent = p.help ?? "";
     overlay.hidden = false;
+    help.scrollTop = 0;
     update();
-    startTicker(help);
   }
   close();
   return { show, update, close };
@@ -169,7 +158,9 @@ export function setupInstrumentPanel({ container, overlay }) {
     for (const param of params) {
       if (param.group !== group) {
         group = param.group;
-        container.append(element("div", "param-group", group));
+        const heading = element("div", "param-group", group);
+        heading.dataset.group = group;
+        container.append(heading);
       }
       const r = buildTile(param, editor.show);
       container.append(r.tile);
