@@ -18,6 +18,7 @@ const FILES = [
   "js/harmony.js",
   "js/installed.js",
   "js/intervals.js",
+  "js/instrumentparams.js",
   "js/instruments.js",
   "js/keyboard.js",
   "js/main.js",

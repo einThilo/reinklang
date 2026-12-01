@@ -512,3 +512,22 @@ test("exciteSpectrum: Hammer als Hann-Stoß, flach bei kleinen x, Nullstelle bei
   assert.ok(Math.abs(s(5) - 0.5) < 1e-9);            // x = 1
   assert.ok(s(10) < 1e-9);                           // x = 2
 });
+
+test("Geänderte Instrumente: neue Werte ab dem nächsten Anschlag, Schleife neu gerechnet (K13)", () => {
+  const engine = makeEngine("klavier");
+  engine.noteOn(60, 261.6);
+  const before = engine.stringQueue.at(-1);
+  engine.noteOff(60);
+  engine.setInstrumentEdits({ klavier: { ...INSTRUMENTS.klavier, s: 0.1, level: 0.5, holdDb: 0 } });
+  engine.noteOn(62, 261.6);
+  const after = engine.stringQueue.at(-1);
+  assert.equal(after.design.s, 0.1);
+  assert.notEqual(after.design.s, before.design.s);
+  assert.ok(after.level < before.level);
+  assert.equal(Math.abs(after.hold.after), 0);
+  engine.setInstrumentEdits({ klavier: { ...INSTRUMENTS.klavier, holdDb: null } });
+  engine.noteOn(64, 329.6);
+  assert.equal(engine.stringQueue.at(-1).hold, undefined);
+  engine.setInstrumentEdits({});
+  assert.equal(engine.instruments.klavier, INSTRUMENTS.klavier);
+});

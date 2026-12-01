@@ -14,6 +14,7 @@ test("Startwerte", () => {
     a4Frequency: 440,
     transpose: 0,
     instrument: "klavier",
+    instrumentEdits: {},
     sustain: false,
     keyboardStartMidi: 45,
     keyboardKeyCount: 26

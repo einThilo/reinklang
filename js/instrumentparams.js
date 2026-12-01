@@ -1,0 +1,110 @@
+// K13: Regler je Instrument. Eine Tabelle je Verfahren beschreibt, welche Werte eines Instruments einstellbar sind;
+// die Funktionen hier rechnen nur (lesen, setzen, begrenzen, Reglerstellung) und kennen weder Seite noch `state.js`.
+//
+// Ein Regler: `id`, `label`, `group` (Überschrift), `path` (Weg im Instrument-Objekt), `min`/`max`, `scale` "lin" oder
+// "log", `integer`, `unit` und `factor` für die Anzeige (z. B. Sekunden als ms), `off` (ganz links: Wert null, „aus“).
+
+export const STRING_PARAMS = [
+  { id: "level", label: "Pegel", group: "Allgemein", path: ["level"], min: 0, max: 2, scale: "lin" },
+  { id: "decayLow", label: "Abklingzeit tief (65 Hz)", group: "Schleife", path: ["decay", "65"], min: 0.2, max: 60,
+    scale: "log", unit: "s" },
+  { id: "decayHigh", label: "Abklingzeit hoch (4000 Hz)", group: "Schleife", path: ["decay", "4000"], min: 0.2, max: 60,
+    scale: "log", unit: "s" },
+  { id: "s", label: "Schleifen-Tiefpass s", group: "Schleife", path: ["s"], min: 0, max: 0.5, scale: "lin" },
+  { id: "minDecay", label: "Mindestabklingzeit des Grundtons", group: "Schleife", path: ["minDecay"], min: 0, max: 1,
+    scale: "lin", unit: "× Abklingzeit" },
+  { id: "contactLow", label: "Kontaktzeit tief (65 Hz)", group: "Anregung", path: ["excite", "contact", "65"],
+    min: 0.00002, max: 0.01, scale: "log", unit: "ms", factor: 1000 },
+  { id: "contactHigh", label: "Kontaktzeit hoch (4000 Hz)", group: "Anregung", path: ["excite", "contact", "4000"],
+    min: 0.00002, max: 0.01, scale: "log", unit: "ms", factor: 1000 },
+  { id: "maxWidth", label: "Höchstbreite des Buckels", group: "Anregung", path: ["excite", "maxWidth"], min: 0.05, max: 1,
+    scale: "lin", unit: "Schwingungsdauer" },
+  { id: "noise", label: "Rauschanteil", group: "Anregung", path: ["excite", "noise"], min: 0, max: 1, scale: "lin" },
+  { id: "harmonics", label: "Anregungs-Tiefpass", group: "Anregung", path: ["excite", "harmonics"], min: 1, max: 64,
+    scale: "log", unit: "× Grundton" },
+  { id: "passes", label: "Steilheit", group: "Anregung", path: ["excite", "passes"], min: 0, max: 4, scale: "lin",
+    integer: true, unit: "Durchgänge" },
+  { id: "position", label: "Anschlagort", group: "Anregung", path: ["excite", "position"], min: 0.01, max: 0.5,
+    scale: "lin", unit: "der Saite" },
+  { id: "holdDb", label: "Halten ab", group: "Verlauf", path: ["holdDb"], min: -60, max: 0, scale: "lin", unit: "dB",
+    off: true },
+  { id: "onsetTime", label: "Weicher Einsatz", group: "Verlauf", path: ["onsetTime"], min: 0, max: 0.05, scale: "lin",
+    unit: "ms", factor: 1000 },
+  { id: "releaseTime", label: "Ausklang", group: "Verlauf", path: ["releaseTime"], min: 0.02, max: 5, scale: "log",
+    unit: "s" },
+  { id: "bassBoost", label: "Bassgewichtung Stärke", group: "Bass", path: ["bass", "boost"], min: 1, max: 6, scale: "lin",
+    unit: "× (1 = aus)" },
+  { id: "bassFrom", label: "Bassgewichtung ab Grundton", group: "Bass", path: ["bass", "from"], min: 100, max: 600,
+    scale: "log", unit: "Hz" }
+];
+
+// Regler für ein Instrument; leer, wenn es für sein Verfahren noch keine gibt.
+export function paramsFor(instrument) {
+  return instrument?.synthesis === "string" ? STRING_PARAMS : [];
+}
+
+// Anteil der Reglerstellung, der bei `off` für „aus“ steht (ganz links).
+const OFF_SPAN = 0.04;
+
+export function paramValue(instrument, param) {
+  let value = instrument;
+  for (const key of param.path) value = value?.[key];
+  return value ?? null;
+}
+
+// Begrenzt auf den Bereich; bei `integer` ganzzahlig. Null bleibt null, wenn der Regler „aus“ kennt.
+export function limitParam(param, value) {
+  if (value === null || value === undefined) return param.off ? null : param.min;
+  if (typeof value !== "number" || Number.isNaN(value)) return param.min;
+  const v = Math.max(param.min, Math.min(param.max, value));
+  return param.integer ? Math.round(v) : v;
+}
+
+// Neues Instrument-Objekt mit geändertem Wert; die Teilobjekte auf dem Weg werden kopiert, das alte bleibt unverändert.
+export function withParam(instrument, param, value) {
+  const set = (obj, [key, ...rest]) => ({ ...obj, [key]: rest.length ? set(obj?.[key] ?? {}, rest) : limitParam(param, value) });
+  return set(instrument, param.path);
+}
+
+// Reglerstellung 0 … 1 für einen Wert und zurück, linear oder logarithmisch.
+export function toPosition(param, value) {
+  const span = param.off ? OFF_SPAN : 0;
+  if (value === null || value === undefined) return 0;
+  const v = limitParam(param, value);
+  const t = param.scale === "log" ? Math.log(v / param.min) / Math.log(param.max / param.min)
+    : (v - param.min) / (param.max - param.min);
+  return span + (1 - span) * t;
+}
+
+export function fromPosition(param, position) {
+  const span = param.off ? OFF_SPAN : 0;
+  const p = Math.max(0, Math.min(1, position));
+  if (param.off && p < span) return null;
+  const t = span ? (p - span) / (1 - span) : p;
+  const value = param.scale === "log" ? param.min * Math.pow(param.max / param.min, t)
+    : param.min + (param.max - param.min) * t;
+  return limitParam(param, value);
+}
+
+// Ein Schritt nach oben (+1) oder unten (−1) für ▲/▼: ein Hundertstel des Reglerwegs, bei `integer` eine ganze Zahl.
+export function stepParam(param, value, direction) {
+  if (param.integer) return limitParam(param, (value ?? param.min) + direction);
+  if (value === null || value === undefined) return direction > 0 ? param.min : null;
+  if (param.off && value <= param.min && direction < 0) return null;
+  const next = fromPosition(param, toPosition(param, value) + direction * 0.01);
+  return next === null ? param.min : next;
+}
+
+// Anzeige mit drei gültigen Stellen und deutschem Komma, z. B. „12,0 s“; „aus“ bei null.
+export function formatParam(param, value) {
+  if (value === null || value === undefined) return "aus";
+  const shown = value * (param.factor ?? 1);
+  let text;
+  if (param.integer) text = String(Math.round(shown));
+  else if (shown === 0) text = "0";
+  else {
+    const digits = Math.max(0, 2 - Math.floor(Math.log10(Math.abs(shown))));
+    text = shown.toFixed(Math.min(digits, 4)).replace(".", ",");
+  }
+  return param.unit ? `${text} ${param.unit}` : text;
+}

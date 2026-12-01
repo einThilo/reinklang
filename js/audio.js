@@ -293,7 +293,8 @@ export class AudioEngine {
     // damit erneutes Drücken sie neu anschlagen kann.
     this.voices = new Map();
     this.waves = new Map();
-    this.designs = new Map();
+    // Schleifen je Instrument-Objekt: Ein geändertes Instrument ist ein neues Objekt und rechnet neu (K13).
+    this.designs = new WeakMap();
 
     // Zeitgeber zum Beenden ausgeklungener Stimmen; in Tests ersetzbar.
     this.schedule = (fn, ms) => setTimeout(fn, ms);
@@ -354,8 +355,12 @@ export class AudioEngine {
   // Schleife einer Saiten- oder Streichstimme für die Frequenz.
   // Gemerkt je Instrument und genauer Frequenz, damit beim Spielen nichts neu gerechnet wird.
   stringDesign(instrument, freq) {
-    const key = `${instrument.name}:${freq}`;
-    let design = this.designs.get(key);
+    let byFreq = this.designs.get(instrument);
+    if (!byFreq) {
+      byFreq = new Map();
+      this.designs.set(instrument, byFreq);
+    }
+    let design = byFreq.get(freq);
     if (design) return design;
     const sr = this.ctx.sampleRate;
     design = instrument.synthesis === "bowed" ? designBowed(freq, sr, instrument.bowed) : designString(freq, sr, {
@@ -363,7 +368,7 @@ export class AudioEngine {
       minDecay: instrument.minDecay,
       t60: interpolateLogKeyframes(freq, instrument.decay)
     });
-    this.designs.set(key, design);
+    byFreq.set(freq, design);
     return design;
   }
 
@@ -385,7 +390,7 @@ export class AudioEngine {
     } else {
       msg.excite = { ...excite, seed: voice.id * 7919 };
       // Halten: Der Grundton klingt mit seiner Abklingzeit bis `holdDb` ab, dann friert der Ton als Wellenform ein.
-      if (instrument.holdDb) {
+      if (instrument.holdDb !== null && instrument.holdDb !== undefined) {
         const t60 = fundamentalDecay(msg.design, sr);
         msg.hold = { after: Math.round(t60 * -instrument.holdDb / 60 * sr) };
       }
@@ -429,6 +434,11 @@ export class AudioEngine {
       this.restoreMaster();
       this.ctx.suspend();
     }, 80);
+  }
+
+  // K13: Geänderte Instrumente (Schlüssel → Instrument) ersetzen die fest hinterlegten. Gilt ab dem nächsten Anschlag.
+  setInstrumentEdits(edits) {
+    this.instruments = { ...INSTRUMENTS, ...edits };
   }
 
   // Wirkt nur auf neue Stimmen; klingende behalten ihr Instrument (K6).

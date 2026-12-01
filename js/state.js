@@ -9,6 +9,8 @@ export const state = {
   a4Frequency: 440,
   transpose: 0,
   instrument: "klavier",
+  // Geänderte Instrumente (K13): Schlüssel → ganzes Instrument, nur bis zum Neuladen. Jede Änderung ist ein neues Objekt.
+  instrumentEdits: {},
   sustain: false,
   keyboardStartMidi: 45,
   keyboardKeyCount: 26

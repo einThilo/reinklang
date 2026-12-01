@@ -292,6 +292,7 @@ function setupInstrument(audioEngine) {
     audioEngine.setInstrument(value);
     showName();
   });
+  onStateChange(["instrumentEdits"], (key, value) => audioEngine.setInstrumentEdits(value));
   showName();
 }
 
