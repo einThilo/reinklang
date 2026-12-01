@@ -19,6 +19,7 @@ import { markSelected } from "./selectlist.js";
 import { setupTuningEditor, tuningListEntries, tuningLabel, ADJUST_ENTRY } from "./tuningeditor.js";
 import { setupTuningPaste, PASTE_ENTRY } from "./tuningpaste.js";
 import { setupModules } from "./modules.js";
+import { setupInstrumentPanel } from "./instrumentpanel.js";
 
 // Schalter für Prototypen (?name=wert), siehe options.js.
 const options = readOptions(location.search);
@@ -100,6 +101,7 @@ function init() {
     button: document.getElementById("modul"),
     label: document.getElementById("modul-name")
   });
+  setupInstrumentPanel({ container: document.getElementById("modul-instrument"), variant: options.regler ?? "schieber" });
   const sustain = setupSustain(synth, mainKeyboard);
   setupComputerKeyboard(mainKeyboard, synth, audioEngine, sustain);
   setupPitch();

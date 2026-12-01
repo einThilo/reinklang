@@ -430,17 +430,73 @@ body.layout-block4 #btn-pitch-down { grid-area: 5 / 8 / 6 / 9; }
 }
 /* Der Button „Modul“ ist kein Auswahlfeld, daher ohne ▾; der Name hat so mehr Platz. */
 #modul { cursor: pointer; }
-/* Vorerst Platzhalter-Zeilen, um Platz und Scrollen zu testen; die Regler kommen mit K13. */
+/* K13: Regler des Instruments, je Zeile Name (klein, orange) und Wert, darunter der Schieber; Variante ?regler=zahl
+   mit ▼ Name/Wert ▲ in einer Zeile. Gruppen-Überschriften klein, „Zurücksetzen“ unten. */
 #modul-instrument .modul-row {
   margin: var(--fuge, 1px);
-  padding: 0.6em 0.8em;
+  padding: 0.35em 0.7em 0.3em;
   border-radius: var(--rund, 3px);
   background: #222428;
   box-shadow: inset 0 0 0 1px #000;
   color: #ccc;
   font-size: clamp(11px, 3vmin, 16px);
 }
-#modul-instrument .modul-row small { display: block; color: #eaa53e; opacity: 0.85; }
+#modul-instrument .param-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5em;
+}
+#modul-instrument .param-head small {
+  color: #eaa53e;
+  opacity: 0.85;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#modul-instrument .param-value { white-space: nowrap; font-variant-numeric: tabular-nums; }
+#modul-instrument .param-slider {
+  display: block;
+  width: 100%;
+  margin: 0.2em 0 0;
+  accent-color: #eaa53e;
+  touch-action: pan-y;
+}
+#modul-instrument .param-steps { align-items: center; }
+#modul-instrument .param-steps small { flex: 1; }
+#modul-instrument .param-step {
+  flex: none;
+  width: max(30px, 2.2em);
+  height: max(30px, 2.2em);
+  border: none;
+  border-radius: var(--rund, 3px);
+  background: #2d3035;
+  color: #eaa53e;
+  font: inherit;
+  touch-action: manipulation;
+}
+#modul-instrument .param-group {
+  margin: 0.6em calc(var(--fuge, 1px) + 0.7em) 0.1em;
+  color: #eaa53e;
+  font-size: clamp(9px, 2.4vmin, 13px);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.7;
+}
+#modul-instrument .param-reset {
+  display: block;
+  width: calc(100% - 2 * var(--fuge, 1px));
+  margin: 0.6em var(--fuge, 1px) var(--fuge, 1px);
+  min-height: 30px;
+  border: none;
+  border-radius: var(--rund, 3px);
+  background: #222428;
+  color: #eaa53e;
+  font: inherit;
+  font-size: clamp(11px, 3vmin, 16px);
+}
+#modul-instrument .param-none { color: #888; }
 
 /* ============================================================
    Startfläche, Häuser-Form und Abweichungsanzeige (früher Prototypen).
