@@ -159,6 +159,7 @@ export const INSTRUMENTS = {
   // Druck), `velocity` Bogengeschwindigkeit, `pole` Dämpfung am Steg (größer = dunkler), `loss` Verlust je
   // Reflexion, `correction` Stimmkorrektur in Samples (in node gemessen). `body` Korpus in festen Hz: Tiefpass
   // `lowpass` und eine Resonanz (`resonance`, `gainDb`, Güte `q`). `releaseTime`: Ausklang nach dem Loslassen.
+  // `bass` wie beim Saitenmodell (K17).
   akkordeon: {
     name: "Akkordeon (Waveguide)",
     synthesis: "bowed",
@@ -166,6 +167,7 @@ export const INSTRUMENTS = {
     attackTime: 0.12,
     releaseTime: 1.2,
     bowed: { position: 0.13, slope: 3, velocity: 0.25, pole: 0.6, loss: 0.95, correction: 0.2 },
-    body: { lowpass: 2500, resonance: 220, gainDb: 6, q: 1.5 }
+    body: { lowpass: 2500, resonance: 220, gainDb: 6, q: 1.5 },
+    bass: { boost: 3, from: 300 }
   }
 };

@@ -448,6 +448,19 @@ test("Streichmodell: Anschlag mit Bogen, Loslassen hebt den Bogen ab (K7.5)", ()
   assert.equal(on.body.length, 10);
 });
 
+test("Streichmodell: Bassgewichtung aus dem Instrument, 1 schaltet aus (K17)", () => {
+  const engine = makeEngine("akkordeon");
+  engine.noteOn(36, 65.4);
+  const usual = engine.stringQueue.at(-1);
+  assert.deepEqual(usual.shelf, lowShelfCoefficients(250, bassShelf(65.4, 48000).gainDb, 48000));
+  engine.instruments = { ...INSTRUMENTS, test: { ...INSTRUMENTS.akkordeon, bass: { boost: 1, from: 300 } } };
+  engine.setInstrument("test");
+  engine.noteOn(38, 73.4);
+  const off = engine.stringQueue.at(-1);
+  assert.deepEqual(off.shelf, lowShelfCoefficients(250, 0, 48000));
+  assert.equal(off.level, INSTRUMENTS.akkordeon.level);
+});
+
 test("FM: Startzeit erst nach dem Anlegen der Knoten, Modulationsstärke bei kurzem Anschlag sofort auf dem Gipfel (K7.5)", () => {
   const engine = makeEngine("pianoFm");
   engine.ensureStarted();

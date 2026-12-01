@@ -376,8 +376,9 @@ export class AudioEngine {
   startWorkletVoice(voice, instrument, freq) {
     const sr = this.ctx.sampleRate;
     const excite = instrument.excite && exciteFor(instrument.excite, freq);
-    const shelf = excite ? bassShelf(freq, sr, exciteSpectrum(excite, freq, sr), instrument.bass ?? BASS_DEFAULT)
-      : bassShelf(freq, sr);
+    // Das Streichmodell hat kein berechnetes Spektrum; der Ausgleich nimmt dort 1/k an (K17).
+    const shelf = bassShelf(freq, sr, excite ? exciteSpectrum(excite, freq, sr) : undefined,
+      instrument.bass ?? BASS_DEFAULT);
     const msg = {
       type: "on", id: voice.id, kind: WORKLET_KINDS[instrument.synthesis],
       design: this.stringDesign(instrument, freq),
