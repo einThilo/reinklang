@@ -1,4 +1,4 @@
-import { Keyboard, clamp, touchesInside } from "./keyboard.js";
+import { Keyboard, clamp, touchesInside, blocksMultiTouch, MULTI_TOUCH_FREE } from "./keyboard.js";
 import { HarmonyKeyboard, middleHouseChange } from "./harmony.js";
 import { INSTRUMENTS } from "./instruments.js";
 import { frequencyFromState, centsFromEqual, deviationPosition, formatCents } from "./tuning.js";
@@ -680,8 +680,9 @@ function setupFullscreen() {
 
 // Berührungssperren gegen Zoomen.
 // Prevent pinch-to-zoom and multi-touch gestures
+// Auf Bedienelementen und Scrollbereichen nicht, damit man dort bedienen kann, während man spielt (S22).
 document.addEventListener('touchstart', (e) => {
-  if (e.touches.length > 1) {
+  if (blocksMultiTouch(e)) {
     e.preventDefault();
   }
 }, { passive: false });
@@ -692,7 +693,8 @@ document.addEventListener('touchend', (e) => {
   const now = Date.now();
   // Auswahllisten und Eingabefelder sind ausgenommen: Sonst ginge ihr Klick verloren, wenn man sie
   // direkt nach dem Spielen antippt (S13).
-  const onFormControl = e.target.closest && e.target.closest("select, input, textarea");
+  // Ebenso Bedienelemente und Scrollbereiche, sonst ginge ein Tipp auf eine Kachel kurz nach einer Taste verloren (S22).
+  const onFormControl = e.target.closest && e.target.closest(MULTI_TOUCH_FREE);
   if (now - lastTouchEnd <= 300 && !onFormControl) {
     e.preventDefault();
   }

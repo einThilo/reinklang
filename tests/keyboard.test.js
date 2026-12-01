@@ -174,3 +174,15 @@ test("S18: touchesInside erkennt Berührungen, die in der Klaviatur begonnen hab
   assert.equal(touchesInside([], keyboardElement), false);
   assert.equal(touchesInside(undefined, keyboardElement), false);
 });
+
+const { blocksMultiTouch } = await import("../js/keyboard.js");
+
+test("S22: ein weiterer Finger auf Bedienelementen und Scrollbereichen wird nicht gesperrt", () => {
+  const free = { closest: () => ({}) };
+  const key = { closest: () => null };
+  assert.equal(blocksMultiTouch({ touches: [1, 2], changedTouches: [{ target: free }] }), false);
+  assert.equal(blocksMultiTouch({ touches: [1, 2], changedTouches: [{ target: key }] }), true);
+  assert.equal(blocksMultiTouch({ touches: [1, 2], changedTouches: [{ target: free }, { target: key }] }), true);
+  assert.equal(blocksMultiTouch({ touches: [1], changedTouches: [{ target: key }] }), false);
+  assert.equal(blocksMultiTouch({ touches: [1, 2], changedTouches: [{ target: {} }] }), true);
+});

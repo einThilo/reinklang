@@ -253,3 +253,15 @@ export function clamp(value, min, max) {
 export function touchesInside(touches, element) {
   return Array.from(touches ?? []).some(touch => element.contains(touch.target));
 }
+
+// S22: Bedienelemente und Scrollbereiche, die ein weiterer Finger auch dann bedienen darf, wenn schon einer auf der
+// Klaviatur liegt. Zoomen können sie nicht: `user-scalable=no` und ihr `touch-action` lassen kein Zoomen zu.
+export const MULTI_TOUCH_FREE = "button, input, select, textarea, [role=button], #modul-instrument, #param-overlay, "
+  + "#interval-list";
+
+// Ob ein Touch-Beginn gegen Zoomen gesperrt wird: nur bei mehreren Fingern, und nur wenn ein neuer Finger
+// außerhalb von MULTI_TOUCH_FREE landet.
+export function blocksMultiTouch(event) {
+  if (event.touches.length <= 1) return false;
+  return Array.from(event.changedTouches).some(touch => !touch.target.closest?.(MULTI_TOUCH_FREE));
+}
