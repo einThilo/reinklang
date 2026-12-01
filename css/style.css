@@ -613,8 +613,6 @@ body.layout-block4 #modul-instrument .param-reset { border-radius: var(--rund); 
   font-size: 1.3em;
   font-weight: bold;
 }
-body.layout-block4 #param-overlay .param-cancel { --c: #d8443c; }
-body.layout-block4 #param-overlay .param-done { --c: #5cb85c; }
 #param-overlay .param-help {
   grid-area: help;
   min-height: 0;
@@ -694,18 +692,10 @@ body.layout-block4 #param-overlay .param-done { --c: #5cb85c; }
 body.layout-block4 #param-overlay :is(.param-cancel, .param-done) { border-radius: var(--rund); }
 body.layout-block4 #param-overlay .param-down { border-radius: var(--rund) 0 0 var(--rund); }
 body.layout-block4 #param-overlay :is(.param-up, .param-standard) { border-radius: 0 var(--rund) var(--rund) 0; }
-/* Knöpfe im Overlay heller als sein Grund, damit sie sich abheben; Schrift in der Gruppenfarbe. */
-body.layout-block4 #param-overlay button { --c: var(--g); background: #3e4249; }
-/* Prototyp ?knopf= (Nachtrag 6): hell (Vorgabe, wie oben) oder gruppe: ◀ ▶ ↺ Standard in der Gruppenfarbe, schwarz. */
-.knopf-gruppe body.layout-block4 #param-overlay :is(.param-step, .param-standard) { --c: #000; background: var(--g); }
-/* Prototyp ?kopf= (Nachtrag 6): farbig (Vorgabe: ✕ rot, ✓ grün, Zeichen schwarz), leise (✕ grau und unauffällig,
-   ✓ in der Gruppenfarbe) oder gruppe (✕ und ✓ wie die übrigen Knöpfe). */
-.kopf-farbig body.layout-block4 #param-overlay .param-cancel { --c: #000; background: #d8443c; }
-.kopf-farbig body.layout-block4 #param-overlay .param-done { --c: #000; background: #5cb85c; }
-.kopf-leise body.layout-block4 #param-overlay .param-cancel { --c: #8a8f96; background: #2a2c30; }
-.kopf-leise body.layout-block4 #param-overlay .param-done { --c: #000; background: var(--g); }
-.kopf-gruppe body.layout-block4 #param-overlay :is(.param-cancel, .param-done) { --c: var(--g); }
-.kopf-gruppe.knopf-gruppe body.layout-block4 #param-overlay :is(.param-cancel, .param-done) { --c: #000; background: var(--g); }
+/* Knöpfe im Overlay (Nachtrag 6): ◀ ▶ ↺ Standard und ✓ mit Grund in der Gruppenfarbe, Schrift und Zeichen schwarz;
+   ✕ tritt zurück, dunkelgrau mit grauem Zeichen. */
+body.layout-block4 #param-overlay button { --c: #000; background: var(--g); }
+body.layout-block4 #param-overlay .param-cancel { --c: #8a8f96; background: #2a2c30; }
 
 /* Laufschrift (instrumentpanel.js): Passt der Text nicht in seinen Kasten, läuft er nach oben bzw. (ticker-x) nach
    links und zurück. Weg und Dauer setzt instrumentpanel.js. */
