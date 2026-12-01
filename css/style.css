@@ -474,7 +474,28 @@ body.layout-block4 #btn-pitch-down { grid-area: 5 / 8 / 6 / 9; }
   overflow-wrap: anywhere;
 }
 :is(#modul-instrument, #param-overlay) :is(.param-value, .param-input) { white-space: nowrap; font-variant-numeric: tabular-nums; }
-#modul-instrument .param-value { font-size: 0.85em; opacity: 0.85; overflow: hidden; text-overflow: ellipsis; }
+#modul-instrument .param-value { flex: none; font-size: 0.85em; overflow: hidden; }
+/* Mini-Schieber, nur Anzeige: Linie 1 px, Punkt 3 px an der Stellung des Schiebers (--pos 0 … 1, instrumentpanel.js). */
+#modul-instrument .param-meter { flex: none; position: relative; height: 3px; }
+#modul-instrument .param-meter::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 1px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.6;
+}
+#modul-instrument .param-meter-dot {
+  position: absolute;
+  top: 0;
+  left: calc(var(--pos, 0) * (100% - 3px));
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
 #modul-instrument .param-group {
   margin: 0.5em 0.4em 0;
   color: #eaa53e;
@@ -493,18 +514,29 @@ body.layout-block4 #btn-pitch-down { grid-area: 5 / 8 / 6 / 9; }
 }
 #modul-instrument .param-reset.armed { --c: #d8443c; font-weight: bold; }
 #modul-instrument .param-none { color: #888; padding: 0.6em 0.8em; }
-/* Nachtrag 3: Kacheln fast quadratisch, rundum gerundet, Grund in der Farbe ihrer Gruppe (--g), Schrift schwarz oder
-   weiß (--gt), je nachdem, was auf der Farbe lesbarer ist; die Überschrift der Gruppe in derselben Farbe. Mit
-   body.layout-block4 davor, sonst wiegt die allgemeine Knopf-Regel des Designs schwerer. */
-#modul-instrument [data-group] { --g: #eaa53e; --gt: #000; }
-#modul-instrument [data-group="Schleife"] { --g: #4a78b0; --gt: #fff; }
-#modul-instrument [data-group="Anregung"] { --g: #b85c7a; --gt: #fff; }
-#modul-instrument [data-group="Verlauf"] { --g: #7b68a8; --gt: #fff; }
-#modul-instrument [data-group="Bass"] { --g: #6b9a4a; --gt: #000; }
+/* Gruppenfarben (--g) der Regler, so hell, dass sie überall funktionieren: als Grund der Kachel mit schwarzer Schrift
+   und im Overlay als Schrift auf Dunkel. --gd ist der dunkle Grund des Zahlenfelds, --gr sein Rahmen. Kacheln
+   quadratisch und rundum gerundet, die Überschrift der Gruppe in derselben Farbe. Mit body.layout-block4 davor, sonst
+   wiegt die allgemeine Knopf-Regel des Designs schwerer. */
+:is(#modul-instrument, #param-overlay)[data-group], #modul-instrument [data-group] {
+  --g: #eaa53e; --gd: #2d2416; --gr: #eaa53e66;
+}
+:is(#modul-instrument, #param-overlay)[data-group="Schleife"], #modul-instrument [data-group="Schleife"] {
+  --g: #7fa8e0; --gd: #1e2836; --gr: #7fa8e066;
+}
+:is(#modul-instrument, #param-overlay)[data-group="Anregung"], #modul-instrument [data-group="Anregung"] {
+  --g: #e08aa8; --gd: #34232a; --gr: #e08aa866;
+}
+:is(#modul-instrument, #param-overlay)[data-group="Verlauf"], #modul-instrument [data-group="Verlauf"] {
+  --g: #b39ce6; --gd: #2a2536; --gr: #b39ce666;
+}
+:is(#modul-instrument, #param-overlay)[data-group="Bass"], #modul-instrument [data-group="Bass"] {
+  --g: #8cc46a; --gd: #24301d; --gr: #8cc46a66;
+}
 body.layout-block4 #modul-instrument .param-tile {
-  --c: var(--gt);
+  --c: #000;
   background: var(--g);
-  color: var(--gt);
+  color: #000;
   box-shadow: none;
   border-radius: var(--rund);
 }
@@ -555,9 +587,10 @@ body.layout-block4 #modul-instrument .param-reset { border-radius: var(--rund); 
   min-width: 0;
   max-height: 2.4em;
   overflow: hidden;
-  text-align: center;
-  color: #eaa53e;
+  text-align: left;
+  color: var(--g);
   font-size: 1.15em;
+  font-weight: bold;
   line-height: 1.2;
   hyphens: auto;
   -webkit-hyphens: auto;
@@ -570,8 +603,8 @@ body.layout-block4 #modul-instrument .param-reset { border-radius: var(--rund); 
   font-size: 1.3em;
   font-weight: bold;
 }
-#param-overlay .param-cancel { --c: #d8443c; }
-#param-overlay .param-done { --c: #5cb85c; }
+body.layout-block4 #param-overlay .param-cancel { --c: #d8443c; }
+body.layout-block4 #param-overlay .param-done { --c: #5cb85c; }
 #param-overlay .param-help {
   grid-area: help;
   min-height: 0;
@@ -600,9 +633,9 @@ body.layout-block4 #modul-instrument .param-reset { border-radius: var(--rund); 
   justify-content: center;
   gap: 0.3em;
   margin: 0 var(--f) var(--f) 0;
-  padding: 0 0.4em;
-  background: #2d2416;
-  box-shadow: inset 0 0 0 1px #000, inset 0 0 0 3px #eaa53e66;
+  padding: 0.25em 0.5em 0;
+  background: var(--gd);
+  box-shadow: inset 0 0 0 1px #000, inset 0 0 0 3px var(--gr);
 }
 #param-overlay .param-input {
   flex: 1;
@@ -611,11 +644,11 @@ body.layout-block4 #modul-instrument .param-reset { border-radius: var(--rund); 
   border: none;
   outline: none;
   background: transparent;
-  color: #eaa53e;
+  color: var(--g);
   font: inherit;
   font-size: 1.2em;
   font-weight: bold;
-  text-align: center;
+  text-align: right;
 }
 #param-overlay .param-unit {
   position: absolute;
@@ -625,10 +658,10 @@ body.layout-block4 #modul-instrument .param-reset { border-radius: var(--rund); 
   transform: translateY(-50%);
   overflow: hidden;
   padding: 0 0.3em;
-  background: #2d2416;
+  background: var(--gd);
   font-size: max(10px, 0.8em);
   line-height: 1.2;
-  color: #c08a40;
+  color: var(--g);
   white-space: nowrap;
   pointer-events: none;
 }
@@ -644,16 +677,14 @@ body.layout-block4 #modul-instrument .param-reset { border-radius: var(--rund); 
   align-self: center;
   width: 100%;
   margin: 0;
-  accent-color: #eaa53e;
+  accent-color: var(--g);
   touch-action: none;
 }
 body.layout-block4 #param-overlay :is(.param-cancel, .param-done) { border-radius: var(--rund); }
 body.layout-block4 #param-overlay .param-down { border-radius: var(--rund) 0 0 var(--rund); }
 body.layout-block4 #param-overlay :is(.param-up, .param-standard) { border-radius: 0 var(--rund) var(--rund) 0; }
-/* Prototyp ?knopf= (K13): Knöpfe heben sich vom Grund des Overlays ab, heller (Vorgabe) oder mit Rahmen in ihrer
-   Schriftfarbe. */
-.knopf-hell body.layout-block4 #param-overlay button { background: #3e4249; }
-.knopf-rahmen body.layout-block4 #param-overlay button { box-shadow: inset 0 0 0 1px #000, inset 0 0 0 2px var(--c); }
+/* Knöpfe im Overlay heller als sein Grund, damit sie sich abheben; Schrift in der Gruppenfarbe. */
+body.layout-block4 #param-overlay button { --c: var(--g); background: #3e4249; }
 
 /* Laufschrift (instrumentpanel.js): Passt der Text nicht in seinen Kasten, läuft er nach oben bzw. (ticker-x) nach
    links und zurück. Weg und Dauer setzt instrumentpanel.js. */

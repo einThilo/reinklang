@@ -23,8 +23,6 @@ import { setupInstrumentPanel } from "./instrumentpanel.js";
 
 // Schalter für Prototypen (?name=wert), siehe options.js.
 const options = readOptions(location.search);
-// K13: Kontrast der Overlay-Knöpfe, Klasse knopf-hell (Vorgabe) oder knopf-rahmen am <html>.
-document.documentElement.classList.add(`knopf-${options.knopf ?? "hell"}`);
 
 // Layout-Varianten: ?layout=<name> setzt die Klasse layout-<name> am <body>
 // (Regeln dazu in css/style.css). Ohne Zusatz oder bei unbekanntem Namen gilt DEFAULT_LAYOUT.

@@ -3,8 +3,9 @@
 // Anschlag, bis zum Neuladen.
 //
 // Kacheln: je Einstellung ein quadratischer Knopf mit Name und Wert, so viele je Zeile wie passen; ein zu langer Name
-// läuft nach oben und zurück. Gruppen-Überschriften als Trennzeile; Kachel und Überschrift tragen ihre Gruppe
-// (data-group, Farbe im CSS). Ein Tipp öffnet das Einstell-Overlay über dem Modulfeld, in vier Zeilen: ✕ (Wert vom
+// läuft nach oben und zurück, ein zu langer Wert waagrecht; über dem Wert ein Mini-Schieber nur zur Anzeige der
+// Stellung. Gruppen-Überschriften als Trennzeile; Kachel und Überschrift tragen ihre Gruppe
+// (data-group, Farbe im CSS), das Overlay die des geöffneten Reglers. Ein Tipp öffnet das Einstell-Overlay über dem Modulfeld, in vier Zeilen: ✕ (Wert vom
 // Öffnen zurück) Name (bis zwei Zeilen, länger läuft er) ✓ (schließen); Erklärsatz
 // (nimmt die freie Höhe, von Hand scrollbar); ◀ Zahlenfeld Standard ▶; ◀ Schieber ▶ (◀ und ▶ über beide Zeilen,
 // zeigen, wohin sich der Schieber bewegt). Schieber nur dort, weil er sich beim Scrollen verstellt.
@@ -62,13 +63,23 @@ function buildTile(param, open) {
   const tile = element("button", "param-tile");
   tile.dataset.group = param.group;
   const name = tickerBox("param-name", param.label);
-  const valueText = element("span", "param-value");
-  tile.append(name, valueText);
+  const meter = element("span", "param-meter");
+  const dot = element("span", "param-meter-dot");
+  meter.append(dot);
+  const value = tickerBox("param-value", "", true);
+  tile.append(name, meter, value);
   tile.addEventListener("click", () => open(param));
   return {
     tile,
-    update: () => { valueText.textContent = formatParam(param, currentValue(param)); },
-    ticker: () => startTicker(name),
+    update: () => {
+      const current = currentValue(param);
+      dot.style.setProperty("--pos", toPosition(param, current));
+      const text = formatParam(param, current);
+      if (value.firstChild.textContent === text) return;
+      value.firstChild.textContent = text;
+      startTicker(value);
+    },
+    ticker: () => { startTicker(name); startTicker(value); },
   };
 }
 
@@ -95,7 +106,7 @@ function buildOverlay(overlay) {
   slider.min = 0;
   slider.max = SLIDER_STEPS;
   slider.step = 1;
-  const standard = element("button", "param-standard", "Standard");
+  const standard = element("button", "param-standard", "↺ Standard");
   const head = element("div", "param-overlay-head");
   head.append(cancel, title, done);
   overlay.replaceChildren(head, help, down, field, standard, up, slider);
@@ -137,6 +148,7 @@ function buildOverlay(overlay) {
   function show(p) {
     param = p;
     before = currentValue(p);
+    overlay.dataset.group = p.group;
     title.firstChild.textContent = p.label;
     help.textContent = p.help ?? "";
     overlay.hidden = false;
