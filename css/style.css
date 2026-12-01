@@ -514,17 +514,19 @@ body.layout-block4 #btn-pitch-down { grid-area: 5 / 8 / 6 / 9; }
 }
 #modul-instrument .param-reset.armed { --c: #d8443c; font-weight: bold; }
 #modul-instrument .param-none { color: #888; padding: 0.6em 0.8em; }
-/* Gruppenfarben (--g) der Regler, so hell, dass sie überall funktionieren: als Grund der Kachel mit schwarzer Schrift
+/* Gruppenfarben (--g) der Regler (Bogen wie Anregung, Saite wie Schleife, K17), so hell, dass sie überall funktionieren: als Grund der Kachel mit schwarzer Schrift
    und im Overlay als Schrift auf Dunkel. --gd ist der dunkle Grund des Zahlenfelds, --gr sein Rahmen. Kacheln
    quadratisch und rundum gerundet, die Überschrift der Gruppe in derselben Farbe. Mit body.layout-block4 davor, sonst
    wiegt die allgemeine Knopf-Regel des Designs schwerer. */
 :is(#modul-instrument, #param-overlay)[data-group], #modul-instrument [data-group] {
   --g: #eaa53e; --gd: #2d2416; --gr: #eaa53e66;
 }
-:is(#modul-instrument, #param-overlay)[data-group="Schleife"], #modul-instrument [data-group="Schleife"] {
+:is(#modul-instrument, #param-overlay)[data-group="Schleife"], #modul-instrument [data-group="Schleife"],
+:is(#modul-instrument, #param-overlay)[data-group="Saite"], #modul-instrument [data-group="Saite"] {
   --g: #7fa8e0; --gd: #1e2836; --gr: #7fa8e066;
 }
-:is(#modul-instrument, #param-overlay)[data-group="Anregung"], #modul-instrument [data-group="Anregung"] {
+:is(#modul-instrument, #param-overlay)[data-group="Anregung"], #modul-instrument [data-group="Anregung"],
+:is(#modul-instrument, #param-overlay)[data-group="Bogen"], #modul-instrument [data-group="Bogen"] {
   --g: #e08aa8; --gd: #34232a; --gr: #e08aa866;
 }
 :is(#modul-instrument, #param-overlay)[data-group="Verlauf"], #modul-instrument [data-group="Verlauf"] {
@@ -532,6 +534,9 @@ body.layout-block4 #btn-pitch-down { grid-area: 5 / 8 / 6 / 9; }
 }
 :is(#modul-instrument, #param-overlay)[data-group="Bass"], #modul-instrument [data-group="Bass"] {
   --g: #8cc46a; --gd: #24301d; --gr: #8cc46a66;
+}
+:is(#modul-instrument, #param-overlay)[data-group="Korpus"], #modul-instrument [data-group="Korpus"] {
+  --g: #5fc8c0; --gd: #1a2e2c; --gr: #5fc8c066;
 }
 body.layout-block4 #modul-instrument .param-tile {
   --c: #000;
