@@ -19,6 +19,9 @@ const MAX_LOOP_GAIN = 0.99999;
 const TABLE_SIZE = 1024;
 const TABLE_MASK = TABLE_SIZE - 1;
 const RESTART_FADE = 0.005;
+// K19: Ein neuer Bogenort gleitet über diese Zeit (Sekunden); ein Sprung der Teilung knackt.
+const BRIDGE_GLIDE = 0.05;
+
 
 // Kubische Hermite-Interpolation zwischen b und c (a und d sind die Nachbarn), t von 0 bis 1.
 function hermite(a, b, c, d, t) {
@@ -26,6 +29,14 @@ function hermite(a, b, c, d, t) {
   const c2 = a - 2.5 * b + 2 * c - 0.5 * d;
   const c3 = 0.5 * (d - a) + 1.5 * (b - c);
   return ((c3 * t + c2) * t + c1) * t + b;
+}
+
+// Zwischen den Samples eines Ringpuffers lesen, `at` mit Bruchteil, mindestens zwei Samples hinter dem Schreibkopf.
+// Kubisch, weil linear in der Schleife die Höhen so dämpft, dass eine gestrichene Saite verstummen kann (K19).
+function readBetween(buf, at) {
+  const i = Math.floor(at);
+  return hermite(buf[(i - 1) & DELAY_MASK], buf[i & DELAY_MASK], buf[(i + 1) & DELAY_MASK], buf[(i + 2) & DELAY_MASK],
+    at - i);
 }
 
 // Phasenverzögerung in Samples bei der Kreisfrequenz w (Bogenmaß je Sample).
@@ -148,6 +159,8 @@ export class StringBank {
         id: 0, active: false, kind: "pluck", age: 0,
         buf: new Float32Array(DELAY_SIZE), buf2: new Float32Array(DELAY_SIZE), w: 0,
         N: 1, eta: 0, apX: 0, apY: 0, s: 0, g: 0, prev: 0,
+        // Bogenort gleitend (K19): `bridgePos` Länge Bogen → Steg mit Bruchteil, Schritt je Sample `bridgeStep`.
+        bridgePos: 1, bridgeTarget: 1, neckTarget: 1, bridgeStep: 0,
         bridge: 1, neck: 1, pole: 0, loss: 1, lp: 0, bow: 0, bowTarget: 0, bowStep: 0, slope: 3,
         // Kopplung des Bogens an die Saite (1 = aufgelegt); beim Loslassen auf 0, sonst dämpfte der ruhende Bogen.
         couple: 1, coupleStep: 0,
@@ -221,7 +234,7 @@ export class StringBank {
       if (msg.body) v.body.set(msg.body);
       v.design = msg.design;
       v.holdLeft = msg.hold ? Math.max(1, msg.hold.after) : 0;
-      this.applyDesign(v, msg.design);
+      this.applyDesign(v, msg.design, fresh);
       if (fresh && v.kind === "pluck") {
         v.g = v.gTarget;
         v.gStep = 0;
@@ -290,18 +303,27 @@ export class StringBank {
     v.gStep = (g - v.g) / Math.max(2 * v.N, Math.round(0.01 * this.sampleRate));
   }
 
-  applyDesign(v, d) {
+  // `snap`: eine neue Streichstimme übernimmt den Bogenort sofort, eine klingende lässt ihn gleiten (K19).
+  applyDesign(v, d, snap = false) {
     v.N = d.N;
     v.eta = d.eta;
     if (v.kind === "pluck") {
       v.s = d.s;
       this.glideGain(v, d.g);
     } else {
-      v.bridge = d.bridge;
-      v.neck = d.neck;
+      v.bridgeTarget = d.bridge;
+      v.neckTarget = d.neck;
+      if (snap || d.bridge === v.bridgePos) this.endBridgeGlide(v);
+      else v.bridgeStep = (d.bridge - v.bridgePos) / Math.round(BRIDGE_GLIDE * this.sampleRate);
       v.pole = d.pole;
       v.loss = d.loss;
     }
+  }
+
+  endBridgeGlide(v) {
+    v.bridgePos = v.bridge = v.bridgeTarget;
+    v.neck = v.neckTarget;
+    v.bridgeStep = 0;
   }
 
   // Anregung (K13): ein glatter Buckel (Hann-Fenster) der Breite `contact` (Sekunden, höchstens `maxWidth` ×
@@ -479,14 +501,29 @@ export class StringBank {
           v.bowStep = 0;
         }
       }
-      const fromBridge = bridge[(v.w - v.bridge) & DELAY_MASK];
+      let fromBridge;
+      let fromNeck;
+      if (v.bridgeStep !== 0) {
+        // Beim Gleiten des Bogenorts linear zwischen den Samples lesen; die Summe beider Längen bleibt N.
+        v.bridgePos += v.bridgeStep;
+        if ((v.bridgeStep > 0 && v.bridgePos >= v.bridgeTarget) || (v.bridgeStep < 0 && v.bridgePos <= v.bridgeTarget)) {
+          this.endBridgeGlide(v);
+        }
+      }
+      if (v.bridgeStep !== 0) {
+        fromBridge = readBetween(bridge, v.w - Math.max(2, v.bridgePos));
+        fromNeck = readBetween(neck, v.w - Math.max(2, v.N - v.bridgePos));
+      } else {
+        fromBridge = bridge[(v.w - v.bridge) & DELAY_MASK];
+        fromNeck = neck[(v.w - v.neck) & DELAY_MASK];
+      }
       // Stimm-Allpass und Stegfilter, umgekehrt reflektiert.
       const t = v.eta * fromBridge + v.apX - v.eta * v.apY;
       v.apX = fromBridge;
       v.apY = t;
       v.lp = (1 - v.pole) * t + v.pole * v.lp;
       const bridgeRefl = -v.loss * v.lp;
-      const nutRefl = -neck[(v.w - v.neck) & DELAY_MASK];
+      const nutRefl = -fromNeck;
       const dv = v.bow - (bridgeRefl + nutRefl);
       // Reibung: haftet bei kleinem Unterschied (Faktor 1), rutscht bei großem: (|dv · slope| + 0,75)⁻⁴,
       // ohne Math.pow gerechnet, weil das je Sample und Stimme teuer ist.
