@@ -544,3 +544,53 @@ test("Geänderte Instrumente: neue Werte ab dem nächsten Anschlag, Schleife neu
   engine.setInstrumentEdits({});
   assert.equal(engine.instruments.klavier, INSTRUMENTS.klavier);
 });
+
+const { designString } = await import("../js/string-worklet.js");
+
+test("K19: Regler wirken auf klingende Streichstimmen, nicht auf losgelassene und nicht auf andere Instrumente", () => {
+  const engine = makeEngine("akkordeon");
+  const akk = INSTRUMENTS.akkordeon;
+  engine.noteOn(48, 130.8);
+  engine.noteOn(50, 146.8);
+  engine.noteOff(50);
+  const id = engine.voiceAt(48).id;
+  const before = engine.stringQueue.length;
+  engine.setInstrumentEdits({ klavier: { ...INSTRUMENTS.klavier, s: 0.1 } });
+  assert.equal(engine.stringQueue.length, before);
+  const edited = { ...akk, level: 0.4, bowed: { ...akk.bowed, pole: 0.8, slope: 5, velocity: 0.5 },
+    body: { ...akk.body, lowpass: 1000 } };
+  engine.setInstrumentEdits({ akkordeon: edited });
+  const sent = engine.stringQueue.slice(before);
+  assert.equal(sent.length, 1);
+  const msg = sent[0];
+  assert.deepEqual([msg.type, msg.id, msg.design.pole, msg.bow.slope, msg.bow.velocity],
+    ["update", id, 0.8, 5, 0.5]);
+  assert.deepEqual(msg.body, bodyCoefficients(edited.body, 48000));
+  assert.ok(Math.abs(msg.level - 0.4 * bassShelf(130.8, 48000).makeup) < 1e-12);
+  // Umstimmen nutzt danach die neue Schleife.
+  engine.retuneAllVoices(() => 131);
+  assert.equal(engine.stringQueue.at(-1).design.pole, 0.8);
+});
+
+test("K19: beim Saitenmodell wirken s, Pegel und Bass sofort, die Abklingzeit bleibt die vom Anschlag", () => {
+  const engine = makeEngine("klavier");
+  const kl = INSTRUMENTS.klavier;
+  const f = 261.6;
+  engine.noteOn(60, f);
+  engine.setInstrumentEdits({ klavier: { ...kl, s: 0.1, level: 0.5, decay: { 65: 1, 4000: 0.5 },
+    bass: { boost: 1, from: 300 } } });
+  const msg = engine.stringQueue.at(-1);
+  const expected = designString(f, 48000, { s: 0.1, minDecay: kl.minDecay, t60: interpolateLogKeyframes(f, kl.decay) });
+  assert.equal(msg.type, "update");
+  assert.equal(msg.design.s, expected.s);
+  assert.equal(msg.design.g, expected.g);
+  assert.equal(msg.level, 0.5);
+  assert.deepEqual(msg.shelf, lowShelfCoefficients(250, 0, 48000));
+  engine.retuneAllVoices(() => 262);
+  assert.equal(engine.stringQueue.at(-1).design.g,
+    designString(262, 48000, { s: 0.1, minDecay: kl.minDecay, t60: interpolateLogKeyframes(262, kl.decay) }).g);
+  // Ein neuer Anschlag nimmt alles aus dem geänderten Instrument.
+  engine.noteOn(60, 262);
+  assert.equal(engine.stringQueue.at(-1).design.g,
+    designString(262, 48000, { s: 0.1, minDecay: kl.minDecay, t60: interpolateLogKeyframes(262, { 65: 1, 4000: 0.5 }) }).g);
+});

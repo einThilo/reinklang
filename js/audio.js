@@ -372,18 +372,26 @@ export class AudioEngine {
     return design;
   }
 
+  // Kuhschwanzfilter und Pegel einer Saiten- oder Streichstimme. Das Spektrum für den Ausgleich kommt aus der
+  // Anregung von `struck` (dem Instrument beim Anschlag); das Streichmodell hat keins, dort gilt 1/k (K17).
+  workletLevel(instrument, struck, freq) {
+    const sr = this.ctx.sampleRate;
+    const excite = struck.excite && exciteFor(struck.excite, freq);
+    const shelf = bassShelf(freq, sr, excite ? exciteSpectrum(excite, freq, sr) : undefined,
+      instrument.bass ?? BASS_DEFAULT);
+    return { shelf: lowShelfCoefficients(SHELF_FREQ, shelf.gainDb, sr), level: instrument.level * shelf.makeup };
+  }
+
   // Anschlag einer Saiten- oder Streichstimme; eine klingende wird erneut gezupft bzw. weiter gestrichen.
+  // `voice.loop` ist das Instrument, aus dem die Schleife gerechnet wird (K19, siehe updateWorkletVoice).
   startWorkletVoice(voice, instrument, freq) {
     const sr = this.ctx.sampleRate;
     const excite = instrument.excite && exciteFor(instrument.excite, freq);
-    // Das Streichmodell hat kein berechnetes Spektrum; der Ausgleich nimmt dort 1/k an (K17).
-    const shelf = bassShelf(freq, sr, excite ? exciteSpectrum(excite, freq, sr) : undefined,
-      instrument.bass ?? BASS_DEFAULT);
+    voice.loop = instrument;
     const msg = {
       type: "on", id: voice.id, kind: WORKLET_KINDS[instrument.synthesis],
       design: this.stringDesign(instrument, freq),
-      shelf: lowShelfCoefficients(SHELF_FREQ, shelf.gainDb, sr),
-      level: instrument.level * shelf.makeup
+      ...this.workletLevel(instrument, instrument, freq)
     };
     if (instrument.synthesis === "bowed") {
       msg.bow = { slope: instrument.bowed.slope, velocity: instrument.bowed.velocity, attack: instrument.attackTime };
@@ -439,7 +447,34 @@ export class AudioEngine {
 
   // K13: Geänderte Instrumente (Schlüssel → Instrument) ersetzen die fest hinterlegten. Gilt ab dem nächsten Anschlag.
   setInstrumentEdits(edits) {
+    const before = this.instruments;
     this.instruments = { ...INSTRUMENTS, ...edits };
+    if (!this.ctx) return;
+    for (const slots of this.voices.values()) {
+      for (const platz of PLAETZE) {
+        const voice = slots[platz];
+        if (!voice?.worklet || voice.releaseEnd !== null) continue;
+        const instrument = this.instruments[voice.instrumentKey];
+        if (instrument !== before[voice.instrumentKey]) this.updateWorkletVoice(voice, instrument);
+      }
+    }
+  }
+
+  // K19: Regler wirken auf klingende, nicht losgelassene Stimmen. Streichmodell: Schleife, Pegel, Bass, Korpus, Bogen.
+  // Saitenmodell: Schleifen-Tiefpass, Pegel, Bass; die Abklingzeit und die Anregung bleiben die vom Anschlag.
+  updateWorkletVoice(voice, instrument) {
+    const freq = voice.baseFrequency;
+    const msg = { type: "update", id: voice.id };
+    if (instrument.synthesis === "bowed") {
+      voice.loop = instrument;
+      msg.bow = { slope: instrument.bowed.slope, velocity: instrument.bowed.velocity };
+      msg.body = instrument.body ? bodyCoefficients(instrument.body, this.ctx.sampleRate) : null;
+    } else if (voice.loop.s !== instrument.s) {
+      voice.loop = { ...voice.loop, s: instrument.s };
+    }
+    msg.design = this.stringDesign(voice.loop, freq);
+    Object.assign(msg, this.workletLevel(instrument, voice.loop, freq));
+    this.post(msg);
   }
 
   // Wirkt nur auf neue Stimmen; klingende behalten ihr Instrument (K6).
@@ -557,7 +592,7 @@ export class AudioEngine {
   retuneVoice(voice, baseFreq, t) {
     voice.baseFrequency = baseFreq;
     if (voice.worklet) {
-      this.post({ type: "tune", id: voice.id, design: this.stringDesign(this.instruments[voice.instrumentKey], baseFreq) });
+      this.post({ type: "tune", id: voice.id, design: this.stringDesign(voice.loop, baseFreq) });
       return;
     }
     for (const { param, ratio } of voice.followers) param.setTargetAtTime(baseFreq * ratio, t, 0.01);
@@ -674,11 +709,11 @@ export class AudioEngine {
       // Gezupft: die Schleife dämpft stärker (Abklingzeit = Ausklang); gestrichen: der Bogen hebt ab.
       const msg = { type: "off", id: voice.id };
       if (instrument.synthesis === "bowed") {
-        const design = this.stringDesign(instrument, voice.baseFrequency);
+        const design = this.stringDesign(voice.loop, voice.baseFrequency);
         Object.assign(msg, { bowRelease: 0.05, loss: bowReleaseLoss(design, voice.baseFrequency, instrument.releaseTime) });
       }
       else {
-        msg.g = loopGain(this.stringDesign(instrument, voice.baseFrequency), voice.baseFrequency, this.ctx.sampleRate, instrument.releaseTime);
+        msg.g = loopGain(this.stringDesign(voice.loop, voice.baseFrequency), voice.baseFrequency, this.ctx.sampleRate, instrument.releaseTime);
         msg.release = instrument.releaseTime;
       }
       this.post(msg);
