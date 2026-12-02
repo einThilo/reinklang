@@ -30,6 +30,17 @@ Die Seite speichert nichts und sendet nichts.
 Reinklang ist ein Hobbyprojekt und noch in Entwicklung. Forken, Umbauen und Herumprobieren
 ausdrücklich willkommen. Hinweise zum Arbeiten am Code: siehe [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Grundlagen
+
+Der Klang entsteht ohne Aufnahmen, mit eigenem Code nach veröffentlichten Verfahren:
+
+- Wavetable und subtraktive Synthese mit der Web Audio API
+- FM-Synthese nach John Chowning (1973)
+- Saitenmodell nach Kevin Karplus und Alex Strong (1983), mit den Erweiterungen von David Jaffe und Julius O. Smith
+- Streichmodell als digitaler Wellenleiter nach Julius O. Smith; die Bogenreibung wie im Synthesis ToolKit (STK)
+  von Perry R. Cook und Gary P. Scavone
+- Filter nach dem „Audio EQ Cookbook“ von Robert Bristow-Johnson
+
 ## Lizenz
 
 Copyright (C) 2026 einThilo
