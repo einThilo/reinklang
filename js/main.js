@@ -16,7 +16,7 @@ import { keepLandscape, lockLandscape } from "./orientation.js";
 import { VERSION, STAND } from "./version.js";
 import { setupStartOverlay } from "./start.js";
 import { markSelected } from "./selectlist.js";
-import { setupTuningEditor, tuningListEntries, tuningLabel, ADJUST_ENTRY } from "./tuningeditor.js";
+import { setupTuningEditor, tuningListEntries, tuningLabel } from "./tuningeditor.js";
 import { setupTuningPaste, PASTE_ENTRY } from "./tuningpaste.js";
 import { setupModules } from "./modules.js";
 import { setupInstrumentPanel } from "./instrumentpanel.js";
@@ -81,29 +81,40 @@ function init() {
   }
 
   setupKeyboardRange(mainKeyboard);
+  // Z36: Die Module erfahren das Ende des Anpassens erst nach ihrem Einrichten (unten).
+  let modules = null;
   const tuningEditor = setupTuningEditor({
     harmonyKeyboard,
     panel: document.getElementById("tuning-editor"),
     list: document.getElementById("interval-list"),
     strip: document.getElementById("interval-strip"),
-    lockedControls: [document.getElementById("tuning"), document.getElementById("modul")]
+    onEnd: () => modules.deactivate("tuning")
   });
   setupHarmony(harmonyKeyboard, updateRootHighlight, tuningEditor);
   setupInstrument(audioEngine);
+  const adjustButtons = {
+    tuning: document.getElementById("adjust-tuning"),
+    instrument: document.getElementById("adjust-instrument")
+  };
   const tuningPaste = setupTuningPaste({
     panel: document.getElementById("tuning-paste"),
     side: document.getElementById("tuning-paste-side"),
-    lockedControls: [document.getElementById("tuning"), document.getElementById("modul")]
+    lockedControls: [document.getElementById("tuning"), adjustButtons.tuning, adjustButtons.instrument]
   });
-  setupTuning(tuningEditor, tuningPaste);
-  setupModules({
-    app: document.getElementById("app"),
-    button: document.getElementById("modul"),
-    label: document.getElementById("modul-name")
-  });
-  setupInstrumentPanel({
+  setupTuning(tuningPaste);
+  const instrumentPanel = setupInstrumentPanel({
     container: document.getElementById("modul-instrument"),
     overlay: document.getElementById("param-overlay")
+  });
+  // Z36: „Stimmung anpassen“ bleibt beim Ausblenden aktiv (endet nur im Anpass-Feld oder mit einer anderen Stimmung),
+  // „Instrument anpassen“ nur, solange ein Einstell-Overlay offen ist.
+  modules = setupModules({
+    app: document.getElementById("app"),
+    buttons: adjustButtons,
+    hooks: {
+      tuning: { keep: () => true, start: () => tuningEditor.start(), show: front => tuningEditor.show(front) },
+      instrument: { keep: () => instrumentPanel.isOverlayOpen(), start: () => {}, show: () => {} }
+    }
   });
   const sustain = setupSustain(synth, mainKeyboard);
   setupComputerKeyboard(mainKeyboard, synth, audioEngine, sustain);
@@ -248,11 +259,11 @@ function setupHarmony(harmonyKeyboard, updateRootHighlight, tuningEditor) {
 
   harmonyKeyboard.onPress(
     midi => {
-      if (tuningEditor.isEditing()) tuningEditor.pressHouse(midi);
+      if (tuningEditor.isShown()) tuningEditor.pressHouse(midi);
       else setStates({ harmonyMode: "manual", rootMidi: midi, useTuning: true });
     },
     name => {
-      if (tuningEditor.isEditing()) return;
+      if (tuningEditor.isShown()) return;
       const { mode } = SPECIAL_HOUSES[name];
       if (mode) setStates({ harmonyMode: mode, useTuning: true });
       else {
@@ -301,15 +312,15 @@ function setupInstrument(audioEngine) {
   showName();
 }
 
-// Auswahlliste für die Stimmung: eigene Stimmungen oben, mit „~“ (Z3.5), am Ende „Stimmung anpassen: Name“ (Z3.4)
-// und „Stimmungen kopieren/einfügen“ (Z3.5).
-function setupTuning(tuningEditor, tuningPaste) {
+// Auswahlliste für die Stimmung: eigene Stimmungen oben, mit „~“ (Z3.5), am Ende „Stimmungen kopieren/einfügen“
+// (Z3.5). Angepasst wird über den Knopf ✎ daneben (Z36).
+function setupTuning(tuningPaste) {
   const tuningSelect = document.getElementById("tuning-select");
   let tuningNames = {};
 
   function buildOptions() {
     tuningSelect.replaceChildren();
-    const entries = tuningListEntries(state.customTunings, state.tuningMode);
+    const entries = tuningListEntries(state.customTunings);
     for (const { value, name } of entries) {
       const option = document.createElement("option");
       option.value = value;
@@ -330,10 +341,7 @@ function setupTuning(tuningEditor, tuningPaste) {
   }
 
   tuningSelect.addEventListener("change", () => {
-    if (tuningSelect.value === ADJUST_ENTRY) {
-      tuningSelect.value = state.tuningMode;
-      tuningEditor.start();
-    } else if (tuningSelect.value === PASTE_ENTRY) {
+    if (tuningSelect.value === PASTE_ENTRY) {
       tuningSelect.value = state.tuningMode;
       tuningPaste.open();
     } else {
@@ -341,7 +349,6 @@ function setupTuning(tuningEditor, tuningPaste) {
     }
   });
 
-  // Der Eintrag „Stimmung anpassen: Name“ nennt die gewählte Stimmung, daher neu bei jeder Wahl.
   onStateChange(["customTunings", "tuningMode"], () => {
     buildOptions();
     updateTuningControls();

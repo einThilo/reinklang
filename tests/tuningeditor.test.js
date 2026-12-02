@@ -1,23 +1,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { tuningListEntries, tuningLabel, degreeOf, ADJUST_ENTRY } from "../js/tuningeditor.js";
+import { tuningListEntries, tuningLabel, degreeOf, nameOnSwitch } from "../js/tuningeditor.js";
 import { TUNINGS, copyTuning, customTuningKey } from "../js/tuning.js";
 import { PASTE_ENTRY } from "../js/tuningpaste.js";
 
-test("Stimmungsliste: eigene oben mit „~“, dann fest hinterlegte, zuletzt „Stimmung anpassen: Name“ und „Stimmungen kopieren/einfügen“", () => {
+test("Stimmungsliste: eigene oben mit „~“, dann fest hinterlegte, zuletzt „Stimmungen kopieren/einfügen“", () => {
   const own = copyTuning(TUNINGS.thilo);
   const customTunings = { [customTuningKey(own.name)]: own };
-  const entries = tuningListEntries(customTunings, "just7Tri");
+  const entries = tuningListEntries(customTunings);
   assert.deepEqual(entries[0], { value: "own:Thilo", name: "~Thilo" });
-  assert.deepEqual(entries.slice(1, -2).map((e) => e.value), Object.keys(TUNINGS));
+  assert.deepEqual(entries.slice(1, -1).map((e) => e.value), Object.keys(TUNINGS));
   assert.equal(entries.find((e) => e.value === "thilo").name, "Thilo");
-  assert.deepEqual(entries.slice(-2), [
-    { value: ADJUST_ENTRY, name: "✎ Stimmung anpassen: Just 7 Tri" },
-    { value: PASTE_ENTRY, name: "📋 Stimmungen kopieren/einfügen" }
-  ]);
-  assert.equal(tuningListEntries(customTunings, "own:Thilo").at(-2).name, "✎ Stimmung anpassen: ~Thilo");
-  assert.equal(tuningListEntries({}, "thilo").length, Object.keys(TUNINGS).length + 2);
+  assert.deepEqual(entries.at(-1), { value: PASTE_ENTRY, name: "📋 Stimmungen kopieren/einfügen" });
+  assert.equal(tuningListEntries({}).length, Object.keys(TUNINGS).length + 1);
 });
 
 test("tuningLabel: eigene mit „~“ direkt davor, fest hinterlegte ohne, unbekannte leer", () => {
@@ -27,11 +23,15 @@ test("tuningLabel: eigene mit „~“ direkt davor, fest hinterlegte ohne, unbek
   assert.equal(tuningLabel("own:X", own), "");
 });
 
-test("„Stimmung anpassen“ und „Stimmungen einfügen“ haben keinen Schlüssel einer Stimmung", () => {
-  for (const entry of [ADJUST_ENTRY, PASTE_ENTRY]) {
-    assert.equal(Object.hasOwn(TUNINGS, entry), false);
-    assert.equal(entry.startsWith("own:"), false);
-  }
+test("„Stimmungen einfügen“ hat keinen Schlüssel einer Stimmung", () => {
+  assert.equal(Object.hasOwn(TUNINGS, PASTE_ENTRY), false);
+  assert.equal(PASTE_ENTRY.startsWith("own:"), false);
+});
+
+test("nameOnSwitch: gültiger Name aus dem Feld, sonst der Name vom Beginn des Anpassens (Z36)", () => {
+  assert.equal(nameOnSwitch("  Neu  ", "Alt"), "Neu");
+  assert.equal(nameOnSwitch("", "Alt"), "Alt");
+  assert.equal(nameOnSwitch("a/b", "Alt"), "Alt");
 });
 
 test("degreeOf: Grad zum Grundton, auch unterhalb und über mehrere Oktaven", () => {
@@ -123,4 +123,17 @@ test("lowerNeighborIndex: der höchste Eintrag unter dem Wert, −1 unter allen,
   assert.equal(lowerNeighborIndex(list, "50.00"), -1);
   assert.equal(lowerNeighborIndex(list, "1200.00"), 1);
   assert.equal(lowerNeighborIndex(list, "unlesbar"), null);
+});
+
+import { withoutDraft } from "../js/tuningeditor.js";
+
+test("withoutDraft: nur der Entwurf geht zurück, später hinzugekommene eigene Stimmungen bleiben (Z36)", () => {
+  const a = copyTuning(TUNINGS.thilo);
+  const draft = { ...a, values: [...a.values] };
+  const pasted = copyTuning(TUNINGS.just7Tri);
+  const before = { "own:A": a };
+  // Eigene Stimmung angepasst: zurück auf den Stand von vorher, an ihrer Stelle.
+  assert.deepEqual(withoutDraft({ "own:B": pasted, "own:A": draft }, "own:A", before), { "own:B": pasted, "own:A": a });
+  // Arbeitskopie einer fest hinterlegten: fällt weg.
+  assert.deepEqual(withoutDraft({ "own:Thilo": draft, "own:B": pasted }, "own:Thilo", {}), { "own:B": pasted });
 });

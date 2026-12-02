@@ -389,37 +389,39 @@ body.layout-block4 .transpose-label {
 /* --- Variante "block4" (L1.5): Release/Sustain am linken Rand, Stimmung, Instrument und Modul über der Harmonieklaviatur,
    rechts das Modulfeld (Z30), im Modul „Start“ Tastenbereich, Transposition, Stimmton als Spalten, Fullscreen oben rechts. --- */
 body.layout-block4 #app {
-  grid-template-columns: minmax(0, 10fr) minmax(0, 21fr) minmax(0, 21fr) minmax(0, 12fr) minmax(0, 9fr) minmax(0, 9fr) minmax(0, 9fr) minmax(0, 9fr);
+  grid-template-columns: minmax(0, 10fr) minmax(0, 21fr) minmax(0, 6fr) minmax(0, 21fr) minmax(0, 6fr) minmax(0, 9fr) minmax(0, 9fr) minmax(0, 9fr) minmax(0, 9fr);
   grid-template-rows: minmax(0, 10fr) minmax(0, 5.33fr) minmax(0, 8.67fr) minmax(0, 6.67fr) minmax(0, 15.33fr) minmax(0, 54fr);
   grid-template-areas: none;
 }
-body.layout-block4 #keyboard { grid-area: 6 / 1 / 7 / 9; }
+body.layout-block4 #keyboard { grid-area: 6 / 1 / 7 / 10; }
 body.layout-block4 #btn-release { grid-area: 1 / 1 / 4 / 2; }
 body.layout-block4 #btn-sustain { grid-area: 4 / 1 / 6 / 2; }
 body.layout-block4 #tuning { grid-area: 1 / 2 / 2 / 3; }
-body.layout-block4 #instrument { grid-area: 1 / 3 / 2 / 4; }
-body.layout-block4 #modul { grid-area: 1 / 4 / 2 / 5; }
-body.layout-block4 #harmony-keyboard { grid-area: 2 / 2 / 6 / 5; }
-body.layout-block4 #keyboard-tools [data-action="decKeys"] { grid-area: 1 / 5 / 3 / 6; }
-body.layout-block4 #keyboard-tools [data-action="incKeys"] { grid-area: 1 / 6 / 3 / 7; }
-body.layout-block4 #keyboard-tools [data-action="octDown"] { grid-area: 3 / 5 / 5 / 6; }
-body.layout-block4 #keyboard-tools [data-action="octUp"] { grid-area: 3 / 6 / 5 / 7; }
-body.layout-block4 #keyboard-tools [data-action="semiDown"] { grid-area: 5 / 5 / 6 / 6; }
-body.layout-block4 #keyboard-tools [data-action="semiUp"] { grid-area: 5 / 6 / 6 / 7; }
-body.layout-block4 #fullscreen-toggle { grid-area: 1 / 7 / 2 / 9; }
-body.layout-block4 #btn-trans-up { grid-area: 2 / 7 / 4 / 8; }
-body.layout-block4 .transpose-label { grid-area: 4 / 7 / 5 / 8; }
-body.layout-block4 #btn-trans-down { grid-area: 5 / 7 / 6 / 8; }
-body.layout-block4 #btn-pitch-up { grid-area: 2 / 8 / 4 / 9; }
-body.layout-block4 #tone-input { grid-area: 4 / 8 / 5 / 9; }
-body.layout-block4 #btn-pitch-down { grid-area: 5 / 8 / 6 / 9; }
+body.layout-block4 #adjust-tuning { grid-area: 1 / 3 / 2 / 4; }
+body.layout-block4 #instrument { grid-area: 1 / 4 / 2 / 5; }
+body.layout-block4 #adjust-instrument { grid-area: 1 / 5 / 2 / 6; }
+body.layout-block4 #harmony-keyboard { grid-area: 2 / 2 / 6 / 6; }
+body.layout-block4 #keyboard-tools [data-action="decKeys"] { grid-area: 1 / 6 / 3 / 7; }
+body.layout-block4 #keyboard-tools [data-action="incKeys"] { grid-area: 1 / 7 / 3 / 8; }
+body.layout-block4 #keyboard-tools [data-action="octDown"] { grid-area: 3 / 6 / 5 / 7; }
+body.layout-block4 #keyboard-tools [data-action="octUp"] { grid-area: 3 / 7 / 5 / 8; }
+body.layout-block4 #keyboard-tools [data-action="semiDown"] { grid-area: 5 / 6 / 6 / 7; }
+body.layout-block4 #keyboard-tools [data-action="semiUp"] { grid-area: 5 / 7 / 6 / 8; }
+body.layout-block4 #fullscreen-toggle { grid-area: 1 / 8 / 2 / 10; }
+body.layout-block4 #btn-trans-up { grid-area: 2 / 8 / 4 / 9; }
+body.layout-block4 .transpose-label { grid-area: 4 / 8 / 5 / 9; }
+body.layout-block4 #btn-trans-down { grid-area: 5 / 8 / 6 / 9; }
+body.layout-block4 #btn-pitch-up { grid-area: 2 / 9 / 4 / 10; }
+body.layout-block4 #tone-input { grid-area: 4 / 9 / 5 / 10; }
+body.layout-block4 #btn-pitch-down { grid-area: 5 / 9 / 6 / 10; }
 
 /* Z30: Modulfeld. Im Modul „Instrument“ sind die Teile von „Start“ ausgeblendet, an ihrer Stelle eine senkrecht
-   scrollbare Spalte. Welches Modul aktiv ist, steht in data-modul an #app (js/modules.js). */
+   scrollbare Spalte. Welches Modul vorn liegt, steht in data-modul an #app (js/modules.js, Z36); „tuning“ ist das
+   Anpass-Feld, das ohnehin alles darunter überdeckt. */
 #app:not([data-modul="instrument"]) #modul-instrument,
 #app[data-modul="instrument"] :is(#keyboard-tools, #transpose, #pitch, #fullscreen-toggle) { display: none; }
 #modul-instrument {
-  grid-area: 1 / 5 / 6 / 9;
+  grid-area: 1 / 6 / 6 / 10;
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
@@ -428,8 +430,6 @@ body.layout-block4 #btn-pitch-down { grid-area: 5 / 8 / 6 / 9; }
   scrollbar-width: thin;
   scrollbar-color: #444 transparent;
 }
-/* Der Button „Modul“ ist kein Auswahlfeld, daher ohne ▾; der Name hat so mehr Platz. */
-#modul { cursor: pointer; }
 /* K13: Regler des Instruments als Kacheln (Name, Wert), so viele je Zeile wie passen; Gruppen-Überschriften als
    schmale Trennzeile über die volle Breite; „Zurücksetzen“ unten (grau wie ✕, nach dem ersten Tipp rot). Knöpfe färben
    über --c (Design-Abschnitt: color: var(--c)). */
@@ -557,7 +557,7 @@ body.layout-block4 #modul-instrument .param-reset { border-radius: var(--rund); 
   --f: var(--fuge, 1px);
   --fs: clamp(11px, 3.4vmin, 18px);
   --fit: var(--fs);
-  grid-area: 1 / 5 / 6 / 9;
+  grid-area: 1 / 6 / 6 / 10;
   z-index: 4;
   margin: var(--f);
   box-sizing: border-box;
@@ -1029,7 +1029,8 @@ body.layout-block4 #harmony-keyboard .keyboard { background: var(--bg); }
 body.layout-block4 :is(#keyboard-tools button, .tone-btn, .transpose-label) { --c: var(--kb); }
 body.layout-block4 :is(#tuning .picker-label, #pitch button, #tone-input) { --c: var(--st); }
 body.layout-block4 #instrument .picker-label { --c: var(--ins); }
-body.layout-block4 #modul .picker-label { --c: var(--kb); }
+body.layout-block4 #adjust-tuning { --c: var(--st); }
+body.layout-block4 #adjust-instrument { --c: var(--ins); }
 body.layout-block4 #fullscreen-toggle { --c: var(--fs); }
 
 body.layout-block4 :is(button, .picker-label, #tone-input, .transpose-label, .sustain-release-half) {
@@ -1098,7 +1099,7 @@ body.layout-block4 #tone-input {
 #hz-unit { display: none; }
 body.layout-block4 #hz-unit {
   display: block;
-  grid-area: 4 / 8 / 5 / 9;
+  grid-area: 4 / 9 / 5 / 10;
   align-self: center;
   justify-self: end;
   margin-right: 12%;
@@ -1162,6 +1163,18 @@ body.layout-block4 :is(#keyboard-tools [data-action$="Keys"], #pitch button) {
   font-size: clamp(14px, 4.5vmin, 26px);
 }
 
+/* Z36: Knöpfe ✎ wie die Liste daneben (Grund, Linie unten in der Gruppenfarbe). Vorn: Grund in der Gruppenfarbe,
+   ✎ schwarz. Aktiv, aber verdeckt: zusätzlich ein Streifen oben in der Gruppenfarbe. */
+body.layout-block4 #app .adjust-btn {
+  background: #2a2d32;
+  box-shadow: inset 0 -3px 0 var(--c), inset 0 0 0 1px #000;
+  font-size: clamp(14px, 4.5vmin, 24px);
+  padding: 0;
+  cursor: pointer;
+}
+body.layout-block4 #app .adjust-btn.front { background: var(--c); color: #000; }
+body.layout-block4 #app .adjust-btn.covered { box-shadow: inset 0 3px 0 var(--c), inset 0 -3px 0 var(--c), inset 0 0 0 1px #000; }
+
 /* Z15.1: Das zweite ✕ der installierten App bleibt rot. */
 body.layout-block4 #fullscreen-toggle.armed { color: var(--play); }
 
@@ -1191,7 +1204,9 @@ body.layout-block4 #keyboard-tools :is([data-action="incKeys"], [data-action="oc
 }
 body.layout-block4 :is(#btn-trans-up, #btn-pitch-up, #btn-release) { border-radius: var(--rund) var(--rund) 0 0; }
 body.layout-block4 :is(#btn-trans-down, #btn-pitch-down, #btn-sustain) { border-radius: 0 0 var(--rund) var(--rund); }
-body.layout-block4 :is(#tuning, #instrument, #modul) .picker-label { border-radius: 0 0 var(--rund) var(--rund); }
+/* Z36: Liste und ✎ daneben sind ein Block: die Liste unten links rund, ✎ unten rechts, dazwischen eckig. */
+body.layout-block4 :is(#tuning, #instrument) .picker-label { border-radius: 0 0 0 var(--rund); }
+body.layout-block4 #app .adjust-btn { border-radius: 0 0 var(--rund) 0; }
 body.layout-block4 :is(#fullscreen-toggle, #tuning-editor-copy, #tuning-editor-cancel, #tuning-editor-save,
   #tuning-paste-cancel, #tuning-paste-add, #tuning-paste-copy) { border-radius: var(--rund); }
 body.layout-block4 :is(button, .picker-label)::after { border-radius: inherit; }
@@ -1203,7 +1218,7 @@ body.layout-block4 .sound-control-group { background: transparent; }
    unter #app, sonst wiegt die erste Regel (mit „#keyboard-tools button“) schwerer und sie greifen nicht. */
 body.layout-block4 { --fuge: max(1px, 0.25vmin); }
 body.layout-block4 :is(#keyboard-tools button, .tone-btn, .transpose-label, #btn-pitch-up, #btn-pitch-down, #tone-input,
-  #fullscreen-toggle, .sustain-release-half, #tuning, #instrument, #modul) {
+  #fullscreen-toggle, .sustain-release-half, #tuning, #instrument, .adjust-btn) {
   --mt: var(--fuge); --mr: var(--fuge); --mb: var(--fuge); --ml: var(--fuge);
   margin: var(--mt) var(--mr) var(--mb) var(--ml);
   width: calc(100% - var(--ml) - var(--mr));
@@ -1214,6 +1229,8 @@ body.layout-block4 #app #keyboard-tools :is([data-action="incKeys"], [data-actio
 body.layout-block4 #app :is(#btn-trans-up, #btn-pitch-up, #btn-release) { --mb: 0px; }
 body.layout-block4 #app :is(.transpose-label, #tone-input) { --mt: -1px; --mb: 0px; }
 body.layout-block4 #app :is(#btn-trans-down, #btn-pitch-down, #btn-sustain) { --mt: -1px; }
+body.layout-block4 #app :is(#tuning, #instrument) { --mr: 0px; }
+body.layout-block4 #app .adjust-btn { --ml: -1px; }
 /* Die Harmonieklaviatur hat seitlich und oben denselben Abstand, so schließen die Listen bündig mit ihr ab. */
 body.layout-block4 #harmony-keyboard { margin: var(--fuge) var(--fuge) 0; }
 
@@ -1248,7 +1265,7 @@ body.rotated #app {
   --rand: max(6px, 1.6vmin);
   --fs: clamp(10px, 2.6vmin, 16px);
   --fit: var(--fs);
-  grid-area: 1 / 5 / 6 / 9;
+  grid-area: 1 / 6 / 6 / 10;
   z-index: 5;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1338,7 +1355,7 @@ body.layout-block4 #tuning-editor-cancel { --c: var(--cancel); }
    rechten Felds; das linke ist in block4 36/46 so hoch, sein Anteil daher entsprechend größer (unten). */
 #tuning-paste {
   --knopf: max(30px, 2.4em);
-  grid-area: 2 / 2 / 6 / 5;
+  grid-area: 2 / 2 / 6 / 6;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
   grid-template-areas: "text text text" "message cancel add";
@@ -1377,15 +1394,15 @@ body.layout-block4 #tuning-paste-cancel { --c: var(--cancel); }
 
 /* Z3.9, Z3.5: Beim Anpassen und Einfügen ist der Button „Stimmung“ ausgegraut und reagiert nicht. */
 #tuning.locked { opacity: 0.35; pointer-events: none; }
-/* Z30: ebenso der Button „Modul“; Anpass- und Einfüge-Feld überdecken das Modulfeld, egal welches Modul aktiv ist. */
-#modul.locked { opacity: 0.35; pointer-events: none; }
+/* Z36: Beim Einfügen sind auch die Knöpfe ✎ ausgegraut; das Einfüge-Feld überdeckt das Modulfeld. */
+.adjust-btn.locked { opacity: 0.35; pointer-events: none; }
 
 /* Intervall-Liste (Z3.4): überdeckt Harmonieklaviatur, Instrument, Stimmung und das Anpass-Feld bis auf den
    ausgegrauten Streifen ganz rechts (Spalten Transposition und Stimmton). Ein Eintrag: oben die Namen groß
    (einzeilig gekürzt) und rechts die Abweichung vom gleichstufigen Ton des Grads, darunter klein Wert und Cent.
    Der Eintrag mit genau dem Wert des Grads ist türkis, sein Name läuft, wenn er nicht hineinpasst. */
 #interval-list {
-  grid-area: 1 / 2 / 6 / 7;
+  grid-area: 1 / 2 / 6 / 8;
   z-index: 6;
   position: relative;
   overflow-y: auto;
@@ -1445,7 +1462,7 @@ body.layout-block4 #tuning-paste-cancel { --c: var(--cancel); }
   --rand: max(6px, 1.6vmin);
   --fs: clamp(11px, 3vmin, 16px);
   --fit: var(--fs);
-  grid-area: 1 / 7 / 6 / 9;
+  grid-area: 1 / 8 / 6 / 10;
   z-index: 6;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

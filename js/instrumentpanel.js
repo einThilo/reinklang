@@ -160,7 +160,7 @@ function buildOverlay(overlay) {
     startTicker(title);
   }
   close();
-  return { show, update, close };
+  return { show, update, close, isOpen: () => param !== null };
 }
 
 // „Zurücksetzen“: erster Tipp rot, zweiter setzt alle Werte des Instruments zurück.
@@ -227,4 +227,5 @@ export function setupInstrumentPanel({ container, overlay }) {
     editor.update();
   });
   render();
+  return { isOverlayOpen: editor.isOpen };
 }

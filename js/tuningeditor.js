@@ -15,10 +15,6 @@ import { addRepeatOnHold } from "./repeat.js";
 import { INTERVALS } from "./intervals.js";
 import { PASTE_ENTRY, PASTE_LABEL, setupCopyButton } from "./tuningpaste.js";
 
-// Wert des Eintrags „Stimmung anpassen“ in der Stimmungsliste; kein Schlüssel einer Stimmung.
-export const ADJUST_ENTRY = "adjust";
-export const ADJUST_LABEL = "✎ Stimmung anpassen";
-
 const NAME_HINT = "Erlaubt: Buchstaben, Ziffern, Leerzeichen und - _ . , ( ) + ' #";
 
 // Angezeigter Name einer Stimmung (Z3.5): eigene mit „~“ direkt davor, damit man sie von fest hinterlegten gleichen
@@ -30,13 +26,25 @@ export function tuningLabel(key, customTunings) {
 }
 
 // Einträge der Stimmungsliste in ihrer Reihenfolge: eigene Stimmungen oben, dann die fest hinterlegten, zuletzt
-// „Stimmung anpassen: Name“ mit der gewählten Stimmung `currentKey` und „Stimmungen kopieren/einfügen“ (Z3.5).
-// Ein Eintrag: `{ value, name }`.
-export function tuningListEntries(customTunings, currentKey) {
+// „Stimmungen kopieren/einfügen“ (Z3.5). Angepasst wird über den Knopf ✎ daneben (Z36). Ein Eintrag: `{ value, name }`.
+export function tuningListEntries(customTunings) {
   const own = Object.keys(customTunings).map((value) => ({ value, name: tuningLabel(value, customTunings) }));
   const builtIn = Object.entries(TUNINGS).map(([value, tuning]) => ({ value, name: tuning.name }));
-  const adjust = { value: ADJUST_ENTRY, name: `${ADJUST_LABEL}: ${tuningLabel(currentKey, customTunings)}` };
-  return [...own, ...builtIn, adjust, { value: PASTE_ENTRY, name: PASTE_LABEL }];
+  return [...own, ...builtIn, { value: PASTE_ENTRY, name: PASTE_LABEL }];
+}
+
+// Eigene Stimmungen ohne den Entwurf unter `key`: wieder mit dem Stand von `before`, sonst ohne ihn. Was inzwischen
+// hinzukam (Einfügen beim Anpassen, Z36), bleibt.
+export function withoutDraft(customTunings, key, before) {
+  if (Object.hasOwn(before, key)) return { ...customTunings, [key]: before[key] };
+  const { [key]: _, ...rest } = customTunings;
+  return rest;
+}
+
+// Name, unter dem beim Wechsel zu einer anderen Stimmung gespeichert wird (Z36): der aus dem Namensfeld, wenn er
+// gültig ist, sonst der vom Beginn des Anpassens.
+export function nameOnSwitch(fieldName, startName) {
+  return isValidTuningName(fieldName) ? fieldName.trim() : startName;
 }
 
 // Zeile der Textbox beim Anpassen (Z3.10): nur der Entwurf, mit dem Namen aus dem Namensfeld.
@@ -107,10 +115,15 @@ export function createTapGuard() {
 }
 
 // Bedienung des Anpassens. `harmonyKeyboard` ist die Harmonieklaviatur, `panel` das Anpass-Feld rechts,
-// `list` die Intervall-Liste, `strip` der Streifen rechts daneben mit ✓, ✕ und Cent-Feld, `lockedControls` die
-// Buttons „Stimmung“ und „Modul“, die beim Anpassen ausgegraut sind.
-export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, lockedControls }) {
+// `list` die Intervall-Liste, `strip` der Streifen rechts daneben mit ✓, ✕ und Cent-Feld, `onEnd` meldet das Ende
+// (Speichern, Abbrechen, Wechsel der Stimmung) an die Module (Z36).
+// Das Anpassen kann aktiv, aber ausgeblendet sein (`shown` falsch): Dann ist die Harmonieklaviatur ganz normal und
+// das Anpass-Feld verborgen; mit `show(true)` geht es mit dem dann gültigen Grundton weiter (Z36).
+export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, onEnd }) {
   let editing = false;
+  let shown = false;
+  // Name der angepassten Stimmung beim Beginn; unter ihm wird beim Wechsel gespeichert, wenn das Namensfeld ungültig ist.
+  let startName = null;
   // Schlüssel der Stimmung, die angepasst wird (die Arbeitskopie).
   let editingKey = null;
   // Gewählte Stimmung und eigene Stimmungen vor dem Anpassen; „Abbrechen“ stellt sie wieder her, „Speichern“
@@ -126,10 +139,10 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, lockedC
   const textBox = panel.querySelector("#tuning-editor-text");
   const copyButton = panel.querySelector("#tuning-editor-copy");
 
-  // Die Häuser schrumpfen beim Anpassen (CSS-Klasse „editing“), die Buttons „Stimmung“ und „Modul“ sind ausgegraut.
+  // Die Häuser schrumpfen, solange das Anpassen vorn liegt (CSS-Klasse „editing“).
   function markEditing() {
-    harmonyKeyboard.rootElement.parentElement.classList.toggle("editing", editing);
-    for (const control of lockedControls) control.classList.toggle("locked", editing);
+    harmonyKeyboard.rootElement.parentElement.classList.toggle("editing", editing && shown);
+    panel.hidden = !(editing && shown);
   }
 
   // Fehlerhafte Zeile in der Textbox oder ungültiger Name: „Speichern“ ausgegraut, darunter eine Meldung.
@@ -174,33 +187,72 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, lockedC
     }
     setStates(changes);
     editing = true;
+    shown = true;
     editingKey = state.tuningMode;
     selectedDegree = null;
-    nameInput.value = currentTuning().name;
+    startName = currentTuning().name;
+    nameInput.value = startName;
     showText();
-    panel.hidden = false;
+    markEditing();
+  }
+
+  // Schließt eine offene Intervall-Liste wie ✕: Der Grad bekommt den Wert vom Öffnen zurück.
+  function dropList() {
+    if (list.hidden) return;
+    if (selectedDegree !== null) applyValue(valueBeforeList);
+    closeList();
+  }
+
+  function blurInputs() {
+    if (document.activeElement === nameInput) nameInput.blur();
+    if (document.activeElement === textBox) textBox.blur();
+  }
+
+  // Nach vorn: weiter mit dem gültigen Grundton, fest gewählt, Tuning an. Nach hinten: Liste abgebrochen, Feld verborgen.
+  function show(front) {
+    if (!editing || shown === front) return;
+    if (front) {
+      setStates({ useTuning: true, harmonyMode: "manual" });
+    } else {
+      dropList();
+      blurInputs();
+    }
+    shown = front;
     markEditing();
   }
 
   function stop() {
     if (!editing) return;
     if (!list.hidden) closeList();
-    if (document.activeElement === nameInput) nameInput.blur();
-    if (document.activeElement === textBox) textBox.blur();
+    blurInputs();
     editing = false;
-    panel.hidden = true;
+    shown = false;
     markEditing();
+    onEnd();
+  }
+
+  // Eine andere Stimmung wurde gewählt (Z36): Die angepasste wird gespeichert, eine offene Änderung in der
+  // Intervall-Liste verfällt; die neue Wahl bleibt.
+  function saveOnSwitch() {
+    dropList();
+    const name = nameOnSwitch(nameInput.value, startName);
+    const rest = withoutDraft(state.customTunings, editingKey, before.customTunings);
+    const customTunings = saveCustomTuning(rest, currentTuning(), name);
+    stop();
+    setState("customTunings", customTunings);
   }
 
   function cancel() {
     if (!editing) return;
+    const customTunings = withoutDraft(state.customTunings, editingKey, before.customTunings);
     stop();
-    setStates(before);
+    setStates({ tuningMode: before.tuningMode, customTunings });
   }
 
   function save() {
     if (!editing || saveButton.disabled) return;
-    const customTunings = saveCustomTuning(before.customTunings, currentTuning(), nameInput.value);
+    const rest = withoutDraft(state.customTunings, editingKey, before.customTunings);
+    const customTunings = saveCustomTuning(rest, currentTuning(), nameInput.value);
     stop();
     setStates({ customTunings, tuningMode: customTuningKey(nameInput.value.trim()) });
   }
@@ -404,11 +456,10 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, lockedC
     if (document.activeElement === textBox && event.target !== textBox) textBox.blur();
   }, { capture: true });
 
-  // Sicherung: Beim Anpassen ist der Button „Stimmung“ ausgegraut und „Stimmung aus“ gesperrt. Ändert sich Stimmung
-  // oder Tuning trotzdem, endet das Anpassen.
-  onStateChange(["tuningMode", "useTuning"], () => {
-    if (editing && (!state.useTuning || state.tuningMode !== editingKey)) stop();
+  // Wahl einer anderen Stimmung beendet das Anpassen mit Speichern (Z36). „Stimmung aus“ beendet es nicht.
+  onStateChange(["tuningMode"], () => {
+    if (editing && state.tuningMode !== editingKey) saveOnSwitch();
   });
 
-  return { start, pressHouse, isEditing: () => editing };
+  return { start, show, pressHouse, isShown: () => editing && shown };
 }

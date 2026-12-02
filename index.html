@@ -30,12 +30,12 @@
     </select>
   </div>
 
-  <!-- Z30: Button „Modul“ schaltet das Modulfeld rechts der Harmonieklaviatur um. Den Namen setzt modules.js. -->
-  <div id="modul" class="sound-control-group" role="button" aria-label="Modul wechseln">
-    <span class="picker-label"><small class="cap">Modul</small><span class="val" id="modul-name"></span></span>
-  </div>
-  <!-- Z30: Modul „Instrument“, vorerst Platzhalter; die Regler kommen mit K13. Modul „Start“ sind die Bedienelemente
-       Stimmton bis Tastenbereich unten. -->
+  <!-- Z36: Knöpfe ✎ rechts neben Stimmung und Instrument; sie holen „Stimmung anpassen“ bzw. „Instrument anpassen“
+       ins Modulfeld (js/modules.js). -->
+  <button id="adjust-tuning" class="adjust-btn" type="button" aria-label="Stimmung anpassen">✎</button>
+  <button id="adjust-instrument" class="adjust-btn" type="button" aria-label="Instrument anpassen">✎</button>
+  <!-- Z30, K13: Modul „Instrument“ mit den Reglern. Modul „Start“ sind die Bedienelemente Stimmton bis Tastenbereich
+       unten. -->
   <div id="modul-instrument"></div>
   <div id="param-overlay" hidden></div>
 
