@@ -1,14 +1,16 @@
-// K7.5 Prototyp: Saitenmodell (gezupft, Karplus-Strong) und Streichmodell (Wellenleiter mit
-// Bogenreibung) im AudioWorklet, alle Stimmen in einem Prozessor. `audio.js` berechnet die Schleife einer Stimme
-// (`designString`) und steuert die Stimmen über Nachrichten (`StringBank.handle`).
+// Saitenmodell (gezupft, Karplus-Strong) und Streichmodell (Wellenleiter mit Bogenreibung) im AudioWorklet, alle
+// Stimmen in einem Prozessor. `audio.js` berechnet die Schleife einer Stimme (`designString`, `designBowed`) und
+// steuert die Stimmen über Nachrichten (`StringBank.handle`).
 //
-// Gezupft: Eine Verzögerung von einer Schwingungsdauer wird mit einem kurzen Rauschstoß gefüllt. Das Signal läuft
-// immer wieder durch die Schleife; ein sanfter Tiefpass dämpft hohe Teiltöne stärker. Ein Allpassfilter stimmt den
-// Grundton genau (Bruchteile eines Samples). Die Teiltöne sind harmonisch; Spreizung wurde verworfen (K7.5).
+// Gezupft: Eine Verzögerung von einer Schwingungsdauer wird mit der Anregung gefüllt (Buckel und Rauschen, siehe
+// `excite`). Das Signal läuft immer wieder durch die Schleife; ein sanfter Tiefpass dämpft hohe Teiltöne stärker. Ein
+// Allpassfilter stimmt den Grundton genau (Bruchteile eines Samples), nach Jaffe und Smith (1983). Ist der Ton auf den
+// Haltepegel abgeklungen, friert er als Wellenform ein, bis man loslässt. Die Teiltöne sind harmonisch; Spreizung
+// wurde verworfen (K7.5).
 //
 // Gestrichen: zwei Verzögerungen (Bogen → Steg, Bogen → Sattel), an beiden Enden umgekehrt reflektiert, am Steg
-// zusätzlich gedämpft. Am Bogen haftet oder rutscht die Saite je nach Geschwindigkeitsunterschied (Reibungskennlinie
-// wie in STK „Bowed“, Cook und Scavone).
+// zusätzlich gedämpft (digitaler Wellenleiter nach J. O. Smith). Am Bogen haftet oder rutscht die Saite je nach
+// Geschwindigkeitsunterschied (Reibungskennlinie wie in STK „Bowed“, Cook und Scavone).
 
 export const MAX_VOICES = 64;
 const DELAY_SIZE = 8192;
@@ -41,7 +43,7 @@ function readBetween(buf, at) {
 
 // Phasenverzögerung in Samples bei der Kreisfrequenz w (Bogenmaß je Sample).
 // Allpass erster Ordnung H = (c + z⁻¹) / (1 + c z⁻¹).
-export function allpassDelay(c, w) {
+function allpassDelay(c, w) {
   const re = c + Math.cos(w);
   const im = -Math.sin(w);
   const dre = 1 + c * Math.cos(w);
