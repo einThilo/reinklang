@@ -6,12 +6,12 @@
 
 export const STRING_PARAMS = [
   { id: "level", help: "Gesamtlautstärke des Instruments, wirkt auf alle Töne gleich.", label: "Pegel", group: "Allgemein", path: ["level"], min: 0, max: 2, scale: "lin" },
-  { id: "decayLow", help: "Wie lange ein tiefer Ton (65 Hz) braucht, bis sein Grundton um 60 dB leiser ist. Zu höheren Tönen gleitet der Wert zur Abklingzeit hoch.", label: "Abklingzeit tief (65 Hz)", group: "Schleife", path: ["decay", "65"], min: 0.2, max: 60,
+  { id: "decayLow", help: "Wie lange ein tiefer Ton (65 Hz) braucht, bis sein Grundton um 60 dB leiser ist. Zu höheren Tönen gleitet der Wert zur Abklingzeit hoch. Wirkt ab dem nächsten Anschlag.", label: "Abklingzeit tief (65 Hz)", group: "Schleife", path: ["decay", "65"], min: 0.2, max: 60,
     scale: "log", unit: "s" },
-  { id: "decayHigh", help: "Wie lange ein hoher Ton (4000 Hz) braucht, bis sein Grundton um 60 dB leiser ist. Zu tieferen Tönen gleitet der Wert zur Abklingzeit tief.", label: "Abklingzeit hoch (4000 Hz)", group: "Schleife", path: ["decay", "4000"], min: 0.2, max: 60,
+  { id: "decayHigh", help: "Wie lange ein hoher Ton (4000 Hz) braucht, bis sein Grundton um 60 dB leiser ist. Zu tieferen Tönen gleitet der Wert zur Abklingzeit tief. Wirkt ab dem nächsten Anschlag.", label: "Abklingzeit hoch (4000 Hz)", group: "Schleife", path: ["decay", "4000"], min: 0.2, max: 60,
     scale: "log", unit: "s" },
   { id: "s", help: "Tiefpass in der Saitenschleife, wirkt bei jedem Umlauf: hohe Teiltöne klingen schneller ab als der Grundton. 0 = hell und metallisch, 0,5 = dumpf.", label: "Schleifen-Tiefpass s", group: "Schleife", path: ["s"], min: 0, max: 0.5, scale: "lin" },
-  { id: "minDecay", help: "Hohe Töne laufen öfter durch die Schleife; der Schleifen-Tiefpass wird dort begrenzt, damit der Grundton mindestens so lange klingt. 1 = volle Abklingzeit, 0 = keine Grenze.", label: "Mindestabklingzeit des Grundtons", group: "Schleife", path: ["minDecay"], min: 0, max: 1,
+  { id: "minDecay", help: "Hohe Töne laufen öfter durch die Schleife; der Schleifen-Tiefpass wird dort begrenzt, damit der Grundton mindestens so lange klingt. 1 = volle Abklingzeit, 0 = keine Grenze. Wirkt ab dem nächsten Anschlag.", label: "Mindestabklingzeit des Grundtons", group: "Schleife", path: ["minDecay"], min: 0, max: 1,
     scale: "lin", unit: "× Abklingzeit" },
   { id: "contactLow", help: "Wie lange der Hammer bei tiefen Tönen (65 Hz) die Saite berührt. Länger = weicherer, dumpferer Anschlag. Wirkt, soweit der Rauschanteil unter 1 ist.", label: "Kontaktzeit tief (65 Hz)", group: "Anregung", path: ["excite", "contact", "65"],
     min: 0.00002, max: 0.01, scale: "log", unit: "ms", factor: 1000 },
