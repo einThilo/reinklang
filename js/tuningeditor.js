@@ -124,6 +124,9 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, onEnd }
   let shown = false;
   // Name der angepassten Stimmung beim Beginn; unter ihm wird beim Wechsel gespeichert, wenn das Namensfeld ungültig ist.
   let startName = null;
+  // Tuning ein/aus und Automatik der Harmonieklaviatur (⇤, 1. oder fest), bevor das Anpassen nach vorn kam; sie kehren
+  // zurück, sobald es nicht mehr vorn liegt (Z36).
+  let harmonyBefore = null;
   // Schlüssel der Stimmung, die angepasst wird (die Arbeitskopie).
   let editingKey = null;
   // Gewählte Stimmung und eigene Stimmungen vor dem Anpassen; „Abbrechen“ stellt sie wieder her, „Speichern“
@@ -178,6 +181,7 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, onEnd }
   // eine eigene dieses Namens ist in `before` gesichert.
   function start() {
     before = { tuningMode: state.tuningMode, customTunings: state.customTunings };
+    harmonyBefore = { useTuning: state.useTuning, harmonyMode: state.harmonyMode };
     const changes = { useTuning: true, harmonyMode: "manual" };
     if (!state.tuningMode.startsWith(CUSTOM_PREFIX)) {
       const copy = copyTuning(findTuning(state.tuningMode) ?? TUNINGS.thilo);
@@ -208,10 +212,12 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, onEnd }
     if (document.activeElement === textBox) textBox.blur();
   }
 
-  // Nach vorn: weiter mit dem gültigen Grundton, fest gewählt, Tuning an. Nach hinten: Liste abgebrochen, Feld verborgen.
+  // Nach vorn: weiter mit dem gültigen Grundton, fest gewählt, Tuning an. Nach hinten: Liste abgebrochen, Feld verborgen,
+  // Tuning ein/aus und Automatik wie vor dem Nach-vorn-Kommen.
   function show(front) {
     if (!editing || shown === front) return;
     if (front) {
+      harmonyBefore = { useTuning: state.useTuning, harmonyMode: state.harmonyMode };
       setStates({ useTuning: true, harmonyMode: "manual" });
     } else {
       dropList();
@@ -219,15 +225,18 @@ export function setupTuningEditor({ harmonyKeyboard, panel, list, strip, onEnd }
     }
     shown = front;
     markEditing();
+    if (!front) setStates(harmonyBefore);
   }
 
   function stop() {
     if (!editing) return;
     if (!list.hidden) closeList();
     blurInputs();
+    const wasShown = shown;
     editing = false;
     shown = false;
     markEditing();
+    if (wasShown) setStates(harmonyBefore);
     onEnd();
   }
 

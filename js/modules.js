@@ -1,38 +1,46 @@
 // Z30, Z36: Module im Feld rechts der Harmonieklaviatur. „Start“ (Tastenbereich, Transposition, Stimmton, ⛶) ist
 // sichtbar, solange kein anderes Modul vorn liegt. „Stimmung anpassen“ und „Instrument anpassen“ schaltet je ein
 // Knopf ✎. Beide können zugleich aktiv sein; das zuletzt nach vorn geholte überdeckt das andere.
-// Zustand: `{ active: [id, …], front: id | null }`; `front` ist immer eines der aktiven oder null („Start“).
+// Regel: Blendet man ein Modul aus oder endet es, erscheint wieder, was vorher sichtbar war („Start“ oder ein Modul,
+// das noch aktiv ist).
+// Zustand: `{ active: [id, …], shown: [id, …] }`. `shown` ist die Reihenfolge, in der die sichtbaren Module nach vorn
+// kamen, das letzte liegt vorn; ausgeblendete und beendete fallen heraus, leer heißt „Start“.
 // Welches Modul sichtbar ist, regelt das CSS über `data-modul` an #app.
 export const MODULES = ["tuning", "instrument"];
 
-export const NO_MODULE = Object.freeze({ active: [], front: null });
+export const NO_MODULE = Object.freeze({ active: [], shown: [] });
+
+// Das vordere Modul oder null („Start“).
+export function frontModule(modules) {
+  return modules.shown[modules.shown.length - 1] ?? null;
+}
 
 // Das sichtbare Modul: das vordere, sonst „start“.
 export function visibleModule(modules) {
-  return modules.front ?? "start";
+  return frontModule(modules) ?? "start";
 }
 
 // Aktiv, aber nicht vorn: Der Knopf zeigt oben einen Streifen.
 export function isCovered(modules, id) {
-  return modules.active.includes(id) && modules.front !== id;
+  return modules.active.includes(id) && frontModule(modules) !== id;
 }
 
+const without = (list, id) => list.filter((m) => m !== id);
+
 // Tipp auf den Knopf ✎ von `id`. Liegt das Modul nicht vorn, wird es aktiv und kommt nach vorn. Liegt es vorn, wird es
-// ausgeblendet („Start“ ist zu sehen); mit `keep` bleibt es dabei aktiv, sonst wird es deaktiviert und ein anderes
-// aktives kommt nach vorn.
+// ausgeblendet; mit `keep` bleibt es dabei aktiv, sonst wird es beendet.
 export function pressModule(modules, id, { keep }) {
-  if (modules.front !== id) {
-    return { active: modules.active.includes(id) ? modules.active : [...modules.active, id], front: id };
+  if (frontModule(modules) !== id) {
+    const active = modules.active.includes(id) ? modules.active : [...modules.active, id];
+    return { active, shown: [...without(modules.shown, id), id] };
   }
-  if (keep) return { active: modules.active, front: null };
+  if (keep) return { active: modules.active, shown: without(modules.shown, id) };
   return deactivateModule(modules, id);
 }
 
-// Beendet `id` (Speichern, Abbrechen, Schließen). Lag es vorn, kommt das andere aktive nach vorn, sonst „Start“.
+// Beendet `id` (Speichern, Abbrechen, Schließen).
 export function deactivateModule(modules, id) {
-  const active = modules.active.filter((m) => m !== id);
-  const front = modules.front === id ? (active[active.length - 1] ?? null) : modules.front;
-  return { active, front };
+  return { active: without(modules.active, id), shown: without(modules.shown, id) };
 }
 
 // Bedienung. `buttons` sind die Knöpfe ✎ je Modul. `hooks[id]`:
@@ -47,15 +55,17 @@ export function setupModules({ app, buttons, hooks }) {
     modules = next;
     app.dataset.modul = visibleModule(modules);
     for (const id of MODULES) {
-      buttons[id].classList.toggle("front", modules.front === id);
+      buttons[id].classList.toggle("front", frontModule(modules) === id);
       buttons[id].classList.toggle("covered", isCovered(modules, id));
     }
     // Erst nach hinten, dann nach vorn: Das Anpass-Feld räumt auf, bevor ein anderes Modul erscheint.
+    const before = frontModule(previous);
+    const after = frontModule(modules);
     for (const id of MODULES) {
-      if (previous.front === id && modules.front !== id) hooks[id].show(false);
+      if (before === id && after !== id) hooks[id].show(false);
     }
     for (const id of MODULES) {
-      if (previous.front !== id && modules.front === id) {
+      if (before !== id && after === id) {
         if (previous.active.includes(id)) hooks[id].show(true);
         else hooks[id].start();
       }
