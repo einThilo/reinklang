@@ -1,4 +1,4 @@
-// Instrumente, nach Verfahren geordnet (K7.5: je Verfahren eine Auswahl zum Vorführen). Der Name sagt, wie der Ton
+// Instrumente, nach Verfahren geordnet (K7.4). Der Name sagt, wie der Ton
 // entsteht: WT Wavetable, subtr. subtraktiv, FM Frequenzmodulation, Karplus Saitenmodell (Karplus-Strong),
 // Waveguide Streichmodell (Wellenleiter mit Bogenreibung).
 export const INSTRUMENTS = {
