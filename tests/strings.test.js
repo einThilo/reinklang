@@ -370,3 +370,55 @@ test("interpolateLogKeyframes: gleitet logarithmisch, außen der äußere Wert (
   assert.equal(interpolateLogKeyframes(1000, k), 2.5);
   assert.equal(exciteFor({ contact: k, noise: 0.5 }, 200).contact, interpolateLogKeyframes(200, k));
 });
+
+test("update: Streichstimme übernimmt Schleife, Pegel, Korpus, Reibung; Geschwindigkeit gleitet (K19)", () => {
+  const bank = new StringBank(SR);
+  const bowed = INSTRUMENTS.akkordeon.bowed;
+  bank.handle({ type: "on", id: 1, kind: "bow", design: designBowed(220, SR, bowed), shelf: FLAT, level: 1,
+    bow: { slope: bowed.slope, velocity: bowed.velocity, attack: 0.1 } });
+  render(bank, 0.3);
+  const v = bank.find(1);
+  const changed = { ...bowed, position: 0.3, pole: 0.8, loss: 0.9 };
+  const body = bodyCoefficients(INSTRUMENTS.akkordeon.body, SR);
+  const shelf = { b0: 0.5, b1: 0, b2: 0, a1: 0, a2: 0 };
+  bank.handle({ type: "update", id: 1, design: designBowed(220, SR, changed), level: 0.7, shelf, body,
+    bow: { slope: 5, velocity: 0.5 } });
+  assert.deepEqual([v.pole, v.loss, v.slope, v.level, v.b0, v.hasBody], [0.8, 0.9, 5, 0.7, 0.5, true]);
+  assert.equal(v.bridge, designBowed(220, SR, changed).bridge);
+  assert.deepEqual(Array.from(v.body), body);
+  assert.ok(v.bow < 0.5);
+  const x = render(bank, 0.3);
+  assert.equal(v.bow, 0.5);
+  assert.ok(x.subarray(SR * 0.2).some(s => Math.abs(s) > 0.01), "klingt weiter");
+  bank.handle({ type: "update", id: 99, level: 0 });   // unbekannte Stimme: nichts passiert
+});
+
+test("update: Geschwindigkeit im Einschwingen wird neues Ziel, Einschwingen endet zur selben Zeit (K19)", () => {
+  const bank = new StringBank(SR);
+  const bowed = INSTRUMENTS.akkordeon.bowed;
+  bank.handle({ type: "on", id: 1, kind: "bow", design: designBowed(220, SR, bowed), shelf: FLAT, level: 1,
+    bow: { slope: bowed.slope, velocity: 0.4, attack: 0.2 } });
+  render(bank, 0.1);
+  const v = bank.find(1);
+  bank.handle({ type: "update", id: 1, bow: { slope: bowed.slope, velocity: 0.3 } });
+  render(bank, 0.09);
+  assert.ok(v.bow > 0.25 && v.bow < 0.3, String(v.bow));
+  render(bank, 0.02);
+  assert.equal(v.bow, 0.3);
+});
+
+test("update: gezupfte Stimme übernimmt neues s gleitend und den Pegel; eingefroren bleibt die Schleife ruhig (K19)", () => {
+  const bank = new StringBank(SR);
+  pluck(bank, 1, 220, { s: 0.25, t60: 4 });
+  render(bank, 0.1);
+  const v = bank.find(1);
+  const next = designString(220, SR, { s: 0.1, t60: 4 });
+  bank.handle({ type: "update", id: 1, design: next, level: 0.5 });
+  assert.deepEqual([v.s, v.gTarget, v.level], [0.1, next.g, 0.5]);
+  render(bank, 0.05);
+  assert.equal(v.g, next.g);
+  v.loopOn = false;
+  bank.handle({ type: "update", id: 1, design: designString(220, SR, { s: 0.4, t60: 4 }) });
+  assert.equal(v.s, 0.1);
+  assert.equal(v.design.s, 0.4);
+});

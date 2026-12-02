@@ -185,6 +185,7 @@ export class StringBank {
   }
 
   // Nachrichten: on { id, kind, design, shelf, body?, hold?, onset?, level, excite | bow }, tune { id, design },
+  // update { id, design?, level?, shelf?, body?, bow? { slope, velocity } } (K19: Regler wirken auf klingende Töne),
   // off { id, g, release | bowRelease, loss }, stop { id }. `design` aus designString/designBowed, `shelf` Koeffizienten
   // des Kuhschwanzfilters, `body` zehn Koeffizienten der beiden Korpusfilter (b0 b1 b2 a1 a2 je Filter) oder nichts.
   // `hold` { after }: nach `after` Samples friert der Ton als Wellenform ein. `onset`: eine neue Stimme wird über so
@@ -237,10 +238,13 @@ export class StringBank {
     }
     const v = this.find(msg.id);
     if (!v) return;
-    if (msg.type === "tune") {
-      v.design = msg.design;
-      if (v.loopOn) this.applyDesign(v, v.design);
-      if (v.kind === "pluck") v.inc = TABLE_SIZE * v.design.freq / this.sampleRate;
+    if (msg.type === "tune" || msg.type === "update") {
+      if (msg.design) {
+        v.design = msg.design;
+        if (v.loopOn) this.applyDesign(v, v.design);
+        if (v.kind === "pluck") v.inc = TABLE_SIZE * v.design.freq / this.sampleRate;
+      }
+      if (msg.type === "update") this.update(v, msg);
     } else if (msg.type === "off") {
       if (v.kind === "pluck") {
         v.holdLeft = 0;
@@ -257,6 +261,26 @@ export class StringBank {
       }
     } else if (msg.type === "stop") {
       v.fading = true;
+    }
+  }
+
+  // K19: neue Werte für eine klingende Stimme. Die Bogengeschwindigkeit gleitet: im Einschwingen zum neuen Ziel bis
+  // zum selben Ende, sonst über 10 ms.
+  update(v, msg) {
+    if (msg.level !== undefined) v.level = msg.level;
+    if (msg.shelf) Object.assign(v, msg.shelf);
+    if ("body" in msg) {
+      v.hasBody = Boolean(msg.body);
+      if (msg.body) v.body.set(msg.body);
+    }
+    if (msg.bow && v.kind === "bow") {
+      v.slope = msg.bow.slope;
+      if (v.bowTarget > 0 || v.bowStep > 0) {
+        const left = v.bowStep !== 0 ? (v.bowTarget - v.bow) / v.bowStep : 0;
+        const samples = Math.max(left, Math.round(0.01 * this.sampleRate));
+        v.bowTarget = msg.bow.velocity;
+        v.bowStep = (msg.bow.velocity - v.bow) / samples;
+      }
     }
   }
 
