@@ -66,7 +66,7 @@ test("Rauschstoß: gleicher Effektivwert bei jeder Tonhöhe, kleineres harmonics
   const burst = (freq, harmonics) => {
     const bank = new StringBank(SR);
     bank.handle({ type: "on", id: 1, kind: "pluck", design: designString(freq, SR), shelf: FLAT, level: 1,
-      excite: { harmonics, position: 0.2, amplitude: 0.5, seed: 9 } });
+      excite: { harmonics, position: 0.2, amplitude: 0.5, seed: 9, noise: 1, passes: 2 } });
     const v = bank.find(1);
     const x = Array.from({ length: v.N }, (_, i) => v.buf[(v.w - v.N + i) & 8191]);
     const energy = x.reduce((e, a) => e + a * a, 0);
@@ -297,13 +297,9 @@ function excited(excite, freq = 220) {
 const brightOf = x => Math.sqrt(x.reduce((e, v, i) => e + (v - x[(i + x.length - 1) % x.length]) ** 2, 0) /
   x.reduce((e, v) => e + v * v, 0));
 
-test("Anregung: Hammer und Rauschstoß sind Eckpunkte der neuen Form, genau wie vorher (K13)", () => {
+test("Anregung: ohne Rauschanteil und Durchgänge ist sie der Hammer (Vorgabe, K7.4)", () => {
   const hammer = { contact: 0.0015, position: 0.12, amplitude: 0.5, seed: 1 };
   assert.deepEqual(excited({ ...hammer, noise: 0, passes: 0, harmonics: 3, maxWidth: 0.5 }), excited(hammer));
-  const burst = { harmonics: 4, position: 0.3, amplitude: 0.5, seed: 5 };
-  const a = excited({ ...burst, contact: 0.003, noise: 1, passes: 2 });
-  const b = excited(burst);
-  assert.ok(a.every((v, i) => Math.abs(v - b[i]) < 1e-6));
 });
 
 test("Anregung: Rauschanteil, Steilheit, Tiefpass und Höchstbreite wirken stufenlos (K13)", () => {

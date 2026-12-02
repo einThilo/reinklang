@@ -249,11 +249,11 @@ export function exciteFor(excite, freq) {
 // Stärke je Teilton k der Anregung, für den Bassausgleich. Buckel (Hann-Stoß der Breite T, höchstens `maxWidth`
 // Schwingungsdauern): |sinc(x) / (1 − x²)|, x = k·f·T. Rauschen: flach. Gemischt wie im Worklet (beide auf denselben
 // Effektivwert), dann der Tiefpass, je Durchgang etwa 1 / √(1 + (k / harmonics)²). Der Kammfilter fehlt.
-// Ohne `noise` und `passes` wie im Worklet: Hammer bei `contact`, sonst Rauschstoß mit zwei Durchgängen.
+// Vorgaben wie im Worklet: nur Buckel ohne Tiefpass.
 export function exciteSpectrum(excite, freq, sampleRate = 48000) {
   const contact = excite.contact ?? 0;
-  const mix = excite.noise ?? (contact > 0 ? 0 : 1);
-  const passes = excite.passes ?? (contact > 0 ? 0 : 2);
+  const mix = excite.noise ?? 0;
+  const passes = excite.passes ?? 0;
   const h = excite.harmonics ?? 8;
   const T = Math.max(2 / sampleRate, Math.min(contact, (excite.maxWidth ?? 0.5) / freq));
   const bump = k => {

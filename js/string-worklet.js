@@ -334,9 +334,9 @@ export class StringBank {
   // Grundfrequenz (2 Durchgänge: darüber fallen die Teiltöne etwa mit 1/n² ab wie bei einer gezupften Saite). Dann
   // ein Kammfilter für den Anschlagort (`position`, Anteil der Saite) und der Effektivwert `amplitude`, damit jede
   // Tonhöhe gleich laut beginnt. Sie wird zum Inhalt der Schleife addiert, ein erneuter Anschlag klingt weiter.
-  // Ohne `noise` und `passes` wie in K7.5: mit `contact` nur Buckel ohne Tiefpass (Hammer), sonst Rauschstoß.
-  excite(v, { harmonics = 8, position = 0.2, amplitude = 0.5, seed = 1, contact = 0, maxWidth = 0.5,
-    noise: mix = contact > 0 ? 0 : 1, passes = contact > 0 ? 0 : 2 }) {
+  // Ohne Angaben: nur Buckel ohne Tiefpass (Hammer).
+  excite(v, { harmonics = 8, position = 0.2, amplitude = 0.5, seed = 1, contact = 0, maxWidth = 0.5, noise: mix = 0,
+    passes = 0 }) {
     const len = v.N;
     const noise = v.buf2;
     const rms = (from) => {
